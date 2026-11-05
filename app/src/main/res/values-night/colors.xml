@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thương hiệu: tông be – nâu (tối) -->
+    <color name="primary">#C9A987</color>
+    <color name="on_primary">#3B2A1E</color>
+    <color name="primary_container">#4A382A</color>
+    <color name="on_primary_container">#EADBC8</color>
+
+    <color name="secondary">#B8A18C</color>
+    <color name="on_secondary">#2B2118</color>
+
+    <!-- Nền & bề mặt -->
+    <color name="background">#1F1813</color>
+    <color name="on_background">#EFE6DA</color>
+    <color name="surface">#2A211A</color>
+    <color name="on_surface">#EFE6DA</color>
+    <color name="surface_variant">#3A2E25</color>
+    <color name="on_surface_variant">#D8C7B4</color>
+    <color name="outline">#5A4A3C</color>
+
+    <color name="text_primary">#EFE6DA</color>
+    <color name="text_secondary">#C4B3A2</color>
+    <color name="error">#F2B8B5</color>
+
+    <!-- Màu ghi chú (tông ấm) -->
+    <color name="note_default">#2A211A</color>
+    <color name="note_yellow">#4A3D24</color>
+    <color name="note_green">#34392A</color>
+    <color name="note_blue">#2B3638</color>
+    <color name="note_pink">#43302B</color>
+    <color name="note_purple">#3B3127</color>
+
+    <!-- Màu nhấn -->
+    <color name="accent_brown">#C9A987</color>
+    <color name="accent_caramel">#D9A273</color>
+    <color name="accent_olive">#A8A46A</color>
+    <color name="accent_terracotta">#C97862</color>
+
+    <!-- Giữ tên cũ để tương thích -->
+    <color name="accent_indigo">#C9A987</color>
+    <color name="accent_teal">#A8A46A</color>
+    <color name="accent_orange">#D9A273</color>
+    <color name="accent_rose">#C97862</color>
+</resources>

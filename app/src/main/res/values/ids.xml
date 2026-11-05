@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="insets_base_toolbar" type="id" />
+    <item name="insets_base_root" type="id" />
+</resources>

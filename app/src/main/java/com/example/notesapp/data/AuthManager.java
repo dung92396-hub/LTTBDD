@@ -1,0 +1,109 @@
+package com.example.notesapp.data;
+
+import android.content.Context;
+import android.util.Patterns;
+
+import com.example.notesapp.R;
+import com.example.notesapp.data.model.User;
+import com.example.notesapp.protocol.AuthProtocol;
+import com.example.notesapp.protocol.AuthResult;
+import com.example.notesapp.protocol.SessionProtocol;
+import com.example.notesapp.protocol.UserDirectory;
+
+/**
+ * Xác thực giả lập: tài khoản lưu cục bộ, mật khẩu dạng plain text và mã 2FA cố định.
+ * Thay bằng API/backend thật (JWT, OAuth2, Firebase Auth…) khi triển khai.
+ *
+ * <p>Đây là điểm nối của giao thức: Đăng ký → Đăng nhập → (2FA) → Phiên → Ghi chú.</p>
+ */
+public class AuthManager implements AuthProtocol {
+
+    public static final String TWO_FACTOR_CODE = "123456";
+    private static final int MIN_PASSWORD_LENGTH = 6;
+
+    private static AuthManager instance;
+
+    private final UserStore store;
+    private final SessionManager session;
+    private User pendingUser;
+
+    private AuthManager(Context context) {
+        store = new UserStore(context);
+        session = new SessionManager(context);
+    }
+
+    public static synchronized AuthManager get(Context context) {
+        if (instance == null) {
+            instance = new AuthManager(context.getApplicationContext());
+        }
+        return instance;
+    }
+
+    @Override
+    public SessionProtocol session() {
+        return session;
+    }
+
+    @Override
+    public UserDirectory users() {
+        return store;
+    }
+
+    @Override
+    public AuthResult login(String email, String password) {
+        User user = store.findByEmail(email);
+        if (user == null) {
+            return AuthResult.fail(R.string.auth_error_account_not_found);
+        }
+        if (!user.getPassword().equals(password)) {
+            return AuthResult.fail(R.string.auth_error_wrong_password);
+        }
+        if (user.isTwoFactorEnabled()) {
+            pendingUser = user;
+            return AuthResult.twoFactorRequired();
+        }
+        session.saveSession(user);
+        return AuthResult.ok();
+    }
+
+    @Override
+    public AuthResult verifyTwoFactor(String code) {
+        if (pendingUser == null) {
+            return AuthResult.fail(R.string.auth_error_session_expired);
+        }
+        if (!TWO_FACTOR_CODE.equals(code)) {
+            return AuthResult.fail(R.string.auth_error_invalid_code);
+        }
+        session.saveSession(pendingUser);
+        pendingUser = null;
+        return AuthResult.ok();
+    }
+
+    @Override
+    public AuthResult register(String displayName, String email, String password) {
+        String normalizedEmail = email == null ? "" : email.trim();
+        String normalizedName = displayName == null ? "" : displayName.trim();
+        if (!Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
+            return AuthResult.fail(R.string.auth_error_invalid_email);
+        }
+        if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+            return AuthResult.fail(R.string.auth_error_short_password);
+        }
+        if (store.exists(normalizedEmail)) {
+            return AuthResult.fail(R.string.auth_error_email_used);
+        }
+        User user = new User(normalizedEmail, normalizedName, password);
+        store.save(user);
+        return AuthResult.ok();
+    }
+
+    @Override
+    public void requestPasswordReset(String email) {
+        // Luôn trả về thành công để tránh dò email tồn tại.
+    }
+
+    @Override
+    public void clearPending() {
+        pendingUser = null;
+    }
+}

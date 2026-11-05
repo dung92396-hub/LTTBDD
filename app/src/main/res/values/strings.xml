@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sổ Tay Nâu</string>
+
+    <!-- Chung -->
+    <string name="back">Quay lại</string>
+    <string name="cancel">Hủy</string>
+    <string name="discard">Bỏ</string>
+    <string name="save">Lưu</string>
+    <string name="delete">Xóa</string>
+    <string name="search">Tìm kiếm</string>
+    <string name="settings">Cài đặt</string>
+    <string name="logout">Đăng xuất</string>
+    <string name="loading">Đang xử lý…</string>
+    <string name="cd_back">Quay lại</string>
+    <string name="cd_logo">Biểu tượng ứng dụng</string>
+
+    <!-- Đăng nhập -->
+    <string name="login_title">Chào mừng trở lại</string>
+    <string name="login_subtitle">Đăng nhập để tiếp tục ghi chú</string>
+    <string name="email">Email</string>
+    <string name="password">Mật khẩu</string>
+    <string name="login">Đăng nhập</string>
+    <string name="remember_me">Ghi nhớ đăng nhập</string>
+    <string name="forgot_password">Quên mật khẩu?</string>
+    <string name="no_account">Chưa có tài khoản? Đăng ký</string>
+    <string name="social_login">Hoặc đăng nhập với</string>
+    <string name="login_google">Google</string>
+    <string name="login_facebook">Facebook</string>
+    <string name="demo_account_hint">Tài khoản demo: demo@notes.app • 123456</string>
+    <string name="demo_fill">Dùng tài khoản demo</string>
+    <string name="toast_demo_filled">Đã điền tài khoản demo, nhấn Đăng nhập</string>
+
+    <!-- Đăng ký -->
+    <string name="register_title">Tạo tài khoản</string>
+    <string name="register_subtitle">Bắt đầu ghi lại những ý tưởng của bạn</string>
+    <string name="display_name">Tên hiển thị</string>
+    <string name="confirm_password">Xác nhận mật khẩu</string>
+    <string name="register">Đăng ký</string>
+    <string name="have_account">Đã có tài khoản? Đăng nhập</string>
+
+    <!-- Quên mật khẩu -->
+    <string name="forgot_title">Khôi phục mật khẩu</string>
+    <string name="forgot_subtitle">Nhập email để nhận liên kết đặt lại mật khẩu (giả lập).</string>
+    <string name="send_reset_link">Gửi liên kết</string>
+    <string name="back_to_login">Quay lại đăng nhập</string>
+
+    <!-- 2FA -->
+    <string name="two_factor_title">Xác thực 2 bước</string>
+    <string name="two_factor_subtitle">Nhập mã gồm 6 chữ số đã gửi tới email của bạn.</string>
+    <string name="two_factor_code">Mã xác thực</string>
+    <string name="verify">Xác nhận</string>
+    <string name="two_factor_hint">Mã demo: 123456</string>
+
+    <!-- Danh sách ghi chú -->
+    <string name="notes_title">Ghi chú của tôi</string>
+    <string name="new_note">Ghi chú mới</string>
+    <string name="empty_notes">Chưa có ghi chú nào.\nNhấn + để tạo ghi chú mới.</string>
+    <string name="cd_empty_notes">Chưa có ghi chú</string>
+    <string name="menu_sort_updated">Sắp xếp: mới cập nhật</string>
+    <string name="menu_sort_title">Sắp xếp: tiêu đề</string>
+    <string name="menu_pinned_first">Ghim lên đầu</string>
+
+    <!-- Trình soạn thảo -->
+    <string name="note_title_hint">Tiêu đề</string>
+    <string name="note_content_hint">Bắt đầu viết…</string>
+    <string name="note_new_title">Ghi chú mới</string>
+    <string name="note_edit_title">Chỉnh sửa ghi chú</string>
+    <string name="attach_file">Đính kèm tập</string>
+    <string name="toggle_checklist">Danh sách kiểm tra</string>
+    <string name="change_color">Đổi màu</string>
+    <string name="pin">Ghim</string>
+    <string name="unpin">Bỏ ghim</string>
+    <string name="delete_note_confirm">Xóa ghi chú này?</string>
+    <string name="discard_note_confirm">Bỏ các thay đổi chưa lưu?</string>
+    <string name="attachments">Tập đính kèm</string>
+    <string name="no_attachments">Chưa có tập đính kèm</string>
+    <string name="attachment_default">Tập</string>
+
+    <!-- Cài đặt -->
+    <string name="settings_title">Cài đặt</string>
+    <string name="appearance">Giao diện</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="accent_color">Màu nhấn</string>
+    <string name="security">Bảo mật</string>
+    <string name="enable_two_factor">Bật xác thực 2 bước</string>
+    <string name="account">Tài khoản</string>
+    <string name="app_version">Phiên bản 1.0</string>
+
+    <!-- Thông báo -->
+    <string name="toast_demo_feature">Tính năng demo — sẽ hoàn thiện sau.</string>
+    <string name="toast_login_success">Đăng nhập thành công</string>
+    <string name="toast_register_success">Đăng ký thành công, hãy đăng nhập</string>
+    <string name="toast_note_saved">Đã lưu ghi chú</string>
+    <string name="toast_note_deleted">Đã xóa ghi chú</string>
+    <string name="toast_note_not_found">Ghi chú không tồn tại</string>
+    <string name="toast_reset_sent">Đã gửi liên kết đặt lại (giả lập)</string>
+    <string name="toast_fill_all">Vui lòng nhập đầy đủ thông tin</string>
+    <string name="toast_password_mismatch">Mật khẩu xác nhận không khớp</string>
+    <string name="toast_invalid_code">Mã xác thực không đúng</string>
+    <string name="toast_color_changed">Đã đổi màu ghi chú</string>
+
+    <!-- Lỗi xác thực -->
+    <string name="auth_error_account_not_found">Tài khoản không tồn tại</string>
+    <string name="auth_error_wrong_password">Mật khẩu không đúng</string>
+    <string name="auth_error_session_expired">Phiên xác thực đã hết hạn, hãy đăng nhập lại</string>
+    <string name="auth_error_invalid_code">Mã xác thực không đúng</string>
+    <string name="auth_error_email_used">Email đã được sử dụng</string>
+    <string name="auth_error_invalid_email">Email không hợp lệ</string>
+    <string name="auth_error_short_password">Mật khẩu phải có ít nhất 6 ký tự</string>
+</resources>
