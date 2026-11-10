@@ -8,7 +8,9 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -62,7 +64,7 @@ public class NoteListActivity extends AppCompatActivity {
 
         RecyclerView recyclerView = findViewById(R.id.rv_notes);
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new NoteAdapter(this::openNote);
+        adapter = new NoteAdapter(this::openNote, this::confirmDelete);
         recyclerView.setAdapter(adapter);
 
         FloatingActionButton fab = findViewById(R.id.fab_add);
@@ -111,6 +113,25 @@ public class NoteListActivity extends AppCompatActivity {
             intent.putExtra(NoteEditorActivity.EXTRA_NOTE_ID, note.getId());
         }
         startActivity(intent);
+    }
+
+    private void confirmDelete(Note note) {
+        if (note == null
+                || note.getOwnerEmail() == null
+                || !note.getOwnerEmail().equalsIgnoreCase(session.getEmail())) {
+            return;
+        }
+        String title = note.getTitle() == null ? "" : note.getTitle().trim();
+        new AlertDialog.Builder(this)
+                .setTitle(title.isEmpty() ? getString(R.string.note_title_hint) : title)
+                .setMessage(R.string.delete_note_confirm)
+                .setPositiveButton(R.string.delete, (dialog, which) -> {
+                    repository.delete(note.getId());
+                    Toast.makeText(this, R.string.toast_note_deleted, Toast.LENGTH_SHORT).show();
+                    reload();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     @Override

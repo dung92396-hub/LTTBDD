@@ -30,13 +30,23 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
         void onNoteClick(Note note);
     }
 
+    public interface OnNoteLongClickListener {
+        void onNoteLongClick(Note note);
+    }
+
     private final List<Note> items = new ArrayList<>();
     private final OnNoteClickListener listener;
+    private final OnNoteLongClickListener longClickListener;
     private final SimpleDateFormat dateFormat =
             new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
 
     public NoteAdapter(OnNoteClickListener listener) {
+        this(listener, null);
+    }
+
+    public NoteAdapter(OnNoteClickListener listener, OnNoteLongClickListener longClickListener) {
         this.listener = listener;
+        this.longClickListener = longClickListener;
     }
 
     public void setItems(List<Note> notes) {
@@ -108,6 +118,13 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
             tvPin.setVisibility(note.isPinned() ? View.VISIBLE : View.GONE);
 
             card.setOnClickListener(v -> listener.onNoteClick(note));
+            card.setOnLongClickListener(v -> {
+                if (longClickListener == null) {
+                    return false;
+                }
+                longClickListener.onNoteLongClick(note);
+                return true;
+            });
         }
 
         private int resolveColor(Context context, String value) {
