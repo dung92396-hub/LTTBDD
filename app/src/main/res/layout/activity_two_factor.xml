@@ -49,8 +49,7 @@
                 android:layout_marginTop="20dp"
                 android:gravity="center"
                 android:text="@string/two_factor_subtitle"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="@color/text_secondary" />
+                android:textAppearance="@style/TextAppearance.NotesApp.Subtitle" />
 
             <com.google.android.material.card.MaterialCardView
                 style="@style/Widget.NotesApp.Card"

@@ -11,16 +11,18 @@
 
     <!-- Nền & bề mặt -->
     <color name="background">#1F1813</color>
-    <color name="on_background">#EFE6DA</color>
     <color name="surface">#2A211A</color>
     <color name="on_surface">#EFE6DA</color>
     <color name="surface_variant">#3A2E25</color>
     <color name="on_surface_variant">#D8C7B4</color>
     <color name="outline">#5A4A3C</color>
+    <color name="card_stroke">#33FFFFFF</color>
+    <color name="swatch_stroke">#33FFFFFF</color>
 
     <color name="text_primary">#EFE6DA</color>
     <color name="text_secondary">#C4B3A2</color>
     <color name="error">#F2B8B5</color>
+    <color name="on_error">#690005</color>
 
     <!-- Màu ghi chú (tông ấm) -->
     <color name="note_default">#2A211A</color>
@@ -35,10 +37,4 @@
     <color name="accent_caramel">#D9A273</color>
     <color name="accent_olive">#A8A46A</color>
     <color name="accent_terracotta">#C97862</color>
-
-    <!-- Giữ tên cũ để tương thích -->
-    <color name="accent_indigo">#C9A987</color>
-    <color name="accent_teal">#A8A46A</color>
-    <color name="accent_orange">#D9A273</color>
-    <color name="accent_rose">#C97862</color>
 </resources>

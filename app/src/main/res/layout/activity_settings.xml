@@ -3,7 +3,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.AppBarLayout
@@ -44,35 +43,29 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp">
 
-                <LinearLayout
+                <RadioGroup
+                    android:id="@+id/rg_theme"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
                     android:paddingStart="16dp"
                     android:paddingTop="8dp"
                     android:paddingEnd="16dp"
                     android:paddingBottom="8dp">
 
-                    <RadioGroup
-                        android:id="@+id/rg_theme"
+                    <RadioButton
+                        android:id="@+id/rb_light"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content">
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/theme_light" />
 
-                        <RadioButton
-                            android:id="@+id/rb_light"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:text="@string/theme_light" />
-
-                        <RadioButton
-                            android:id="@+id/rb_dark"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:text="@string/theme_dark" />
-                    </RadioGroup>
-                </LinearLayout>
+                    <RadioButton
+                        android:id="@+id/rb_dark"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/theme_dark" />
+                </RadioGroup>
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
@@ -97,38 +90,46 @@
 
                     <View
                         android:id="@+id/swatch_brown"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_marginEnd="16dp"
                         android:background="@drawable/bg_color_swatch"
                         android:backgroundTint="@color/accent_brown"
-                        android:contentDescription="@string/accent_color" />
+                        android:clickable="true"
+                        android:contentDescription="@string/accent_brown_label"
+                        android:focusable="true" />
 
                     <View
                         android:id="@+id/swatch_caramel"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_marginEnd="16dp"
                         android:background="@drawable/bg_color_swatch"
                         android:backgroundTint="@color/accent_caramel"
-                        android:contentDescription="@string/accent_color" />
+                        android:clickable="true"
+                        android:contentDescription="@string/accent_caramel_label"
+                        android:focusable="true" />
 
                     <View
                         android:id="@+id/swatch_olive"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:layout_marginEnd="16dp"
                         android:background="@drawable/bg_color_swatch"
                         android:backgroundTint="@color/accent_olive"
-                        android:contentDescription="@string/accent_color" />
+                        android:clickable="true"
+                        android:contentDescription="@string/accent_olive_label"
+                        android:focusable="true" />
 
                     <View
                         android:id="@+id/swatch_terracotta"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_color_swatch"
                         android:backgroundTint="@color/accent_terracotta"
-                        android:contentDescription="@string/accent_color" />
+                        android:clickable="true"
+                        android:contentDescription="@string/accent_terracotta_label"
+                        android:focusable="true" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

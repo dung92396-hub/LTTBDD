@@ -3,7 +3,6 @@
     <string name="app_name">Sổ Tay Nâu</string>
 
     <!-- Chung -->
-    <string name="back">Quay lại</string>
     <string name="cancel">Hủy</string>
     <string name="discard">Bỏ</string>
     <string name="save">Lưu</string>
@@ -11,7 +10,6 @@
     <string name="search">Tìm kiếm</string>
     <string name="settings">Cài đặt</string>
     <string name="logout">Đăng xuất</string>
-    <string name="loading">Đang xử lý…</string>
     <string name="cd_back">Quay lại</string>
     <string name="cd_logo">Biểu tượng ứng dụng</string>
 
@@ -59,23 +57,22 @@
     <string name="cd_empty_notes">Chưa có ghi chú</string>
     <string name="menu_sort_updated">Sắp xếp: mới cập nhật</string>
     <string name="menu_sort_title">Sắp xếp: tiêu đề</string>
-    <string name="menu_pinned_first">Ghim lên đầu</string>
 
     <!-- Trình soạn thảo -->
     <string name="note_title_hint">Tiêu đề</string>
     <string name="note_content_hint">Bắt đầu viết…</string>
     <string name="note_new_title">Ghi chú mới</string>
     <string name="note_edit_title">Chỉnh sửa ghi chú</string>
-    <string name="attach_file">Đính kèm tập</string>
+    <string name="attach_file">Đính kèm tệp</string>
     <string name="toggle_checklist">Danh sách kiểm tra</string>
     <string name="change_color">Đổi màu</string>
     <string name="pin">Ghim</string>
     <string name="unpin">Bỏ ghim</string>
     <string name="delete_note_confirm">Xóa ghi chú này?</string>
     <string name="discard_note_confirm">Bỏ các thay đổi chưa lưu?</string>
-    <string name="attachments">Tập đính kèm</string>
-    <string name="no_attachments">Chưa có tập đính kèm</string>
-    <string name="attachment_default">Tập</string>
+    <string name="attachments">Tệp đính kèm</string>
+    <string name="no_attachments">Chưa có tệp đính kèm</string>
+    <string name="attachment_default">Tệp</string>
 
     <!-- Cài đặt -->
     <string name="settings_title">Cài đặt</string>
@@ -83,6 +80,10 @@
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
     <string name="accent_color">Màu nhấn</string>
+    <string name="accent_brown_label">Màu nâu</string>
+    <string name="accent_caramel_label">Màu caramel</string>
+    <string name="accent_olive_label">Màu ô liu</string>
+    <string name="accent_terracotta_label">Màu đất nung</string>
     <string name="security">Bảo mật</string>
     <string name="enable_two_factor">Bật xác thực 2 bước</string>
     <string name="account">Tài khoản</string>
@@ -99,7 +100,6 @@
     <string name="toast_reset_sent">Đã gửi liên kết đặt lại (giả lập)</string>
     <string name="toast_fill_all">Vui lòng nhập đầy đủ thông tin</string>
     <string name="toast_password_mismatch">Mật khẩu xác nhận không khớp</string>
-    <string name="toast_invalid_code">Mã xác thực không đúng</string>
     <string name="toast_color_changed">Đã đổi màu ghi chú</string>
 
     <!-- Lỗi xác thực -->

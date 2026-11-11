@@ -63,21 +63,21 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void setupAccent() {
-        bindSwatch(R.id.swatch_brown, R.color.accent_brown);
-        bindSwatch(R.id.swatch_caramel, R.color.accent_caramel);
-        bindSwatch(R.id.swatch_olive, R.color.accent_olive);
-        bindSwatch(R.id.swatch_terracotta, R.color.accent_terracotta);
+        bindSwatch(R.id.swatch_brown, R.color.accent_brown, R.string.accent_brown_label);
+        bindSwatch(R.id.swatch_caramel, R.color.accent_caramel, R.string.accent_caramel_label);
+        bindSwatch(R.id.swatch_olive, R.color.accent_olive, R.string.accent_olive_label);
+        bindSwatch(R.id.swatch_terracotta, R.color.accent_terracotta, R.string.accent_terracotta_label);
 
         WindowChrome.applyAccent(this, toolbar);
     }
 
-    private void bindSwatch(int viewId, int colorRes) {
+    private void bindSwatch(int viewId, int colorRes, int labelRes) {
         View swatch = findViewById(viewId);
         final int color = ContextCompat.getColor(this, colorRes);
         swatch.setOnClickListener(v -> {
             ThemeManager.setAccent(this, color);
             WindowChrome.applyAccent(this, toolbar);
-            Toast.makeText(this, R.string.accent_color, Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, labelRes, Toast.LENGTH_SHORT).show();
         });
     }
 
