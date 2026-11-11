@@ -1,10 +1,10 @@
-package com.example.notesapp.data;
+package com.example.notesapp.data.local;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.example.notesapp.data.model.User;
-import com.example.notesapp.protocol.SessionProtocol;
+import com.example.notesapp.domain.auth.SessionProtocol;
 
 /**
  * Lưu phiên đăng nhập hiện tại (email + tên hiển thị + cờ ghi nhớ).

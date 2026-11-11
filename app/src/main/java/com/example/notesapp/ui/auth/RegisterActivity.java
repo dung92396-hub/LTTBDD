@@ -11,10 +11,11 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.AuthManager;
-import com.example.notesapp.protocol.AuthProtocol;
-import com.example.notesapp.protocol.AuthResult;
-import com.example.notesapp.util.ThemeManager;
+import com.example.notesapp.data.auth.AuthManager;
+import com.example.notesapp.domain.auth.AuthProtocol;
+import com.example.notesapp.domain.auth.AuthResult;
+import com.example.notesapp.ui.theme.ThemeManager;
+import com.example.notesapp.ui.theme.WindowChrome;
 import com.google.android.material.appbar.MaterialToolbar;
 
 public class RegisterActivity extends AppCompatActivity {
@@ -36,7 +37,7 @@ public class RegisterActivity extends AppCompatActivity {
         auth = AuthManager.get(this);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        ThemeManager.applyAccent(this, toolbar);
+        WindowChrome.applyAccent(this, toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
 
         etName = findViewById(R.id.et_name);

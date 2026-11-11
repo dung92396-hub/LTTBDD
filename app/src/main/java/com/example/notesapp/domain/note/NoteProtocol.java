@@ -1,4 +1,4 @@
-package com.example.notesapp.protocol;
+package com.example.notesapp.domain.note;
 
 import com.example.notesapp.data.model.Note;
 
@@ -6,7 +6,9 @@ import java.util.List;
 
 /**
  * Giao thức liên kết ghi chú với tài khoản đang đăng nhập.
- * Mọi ghi chú được lọc theo ownerEmail lấy từ {@link SessionProtocol#getEmail()}.
+ * Mọi thao tác đều nhận {@code ownerEmail} lấy từ
+ * {@link com.example.notesapp.domain.auth.SessionProtocol#getEmail()} để bảo đảm
+ * người dùng chỉ đọc/sửa ghi chú của chính mình.
  */
 public interface NoteProtocol {
 
@@ -16,9 +18,9 @@ public interface NoteProtocol {
 
     List<Note> search(String ownerEmail, String query, Sort sort);
 
-    Note findById(String id);
+    Note findById(String ownerEmail, String id);
 
     void upsert(Note note);
 
-    void delete(String id);
+    void delete(String ownerEmail, String id);
 }

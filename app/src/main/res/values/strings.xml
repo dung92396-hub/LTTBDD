@@ -86,6 +86,7 @@
     <string name="security">Bảo mật</string>
     <string name="enable_two_factor">Bật xác thực 2 bước</string>
     <string name="account">Tài khoản</string>
+    <string name="account_summary">%1$s\n%2$s</string>
     <string name="app_version">Phiên bản 1.0</string>
 
     <!-- Thông báo -->

@@ -1,14 +1,16 @@
-package com.example.notesapp.data;
+package com.example.notesapp.data.auth;
 
 import android.content.Context;
 import android.util.Patterns;
 
 import com.example.notesapp.R;
+import com.example.notesapp.data.local.SessionManager;
+import com.example.notesapp.data.local.UserStore;
 import com.example.notesapp.data.model.User;
-import com.example.notesapp.protocol.AuthProtocol;
-import com.example.notesapp.protocol.AuthResult;
-import com.example.notesapp.protocol.SessionProtocol;
-import com.example.notesapp.protocol.UserDirectory;
+import com.example.notesapp.domain.auth.AuthProtocol;
+import com.example.notesapp.domain.auth.AuthResult;
+import com.example.notesapp.domain.auth.SessionProtocol;
+import com.example.notesapp.domain.auth.UserDirectory;
 
 /**
  * Xác thực giả lập: tài khoản lưu cục bộ, mật khẩu dạng plain text và mã 2FA cố định.
@@ -26,6 +28,7 @@ public class AuthManager implements AuthProtocol {
     private final UserStore store;
     private final SessionManager session;
     private User pendingUser;
+    private boolean pendingRememberMe;
 
     private AuthManager(Context context) {
         store = new UserStore(context);
@@ -50,7 +53,7 @@ public class AuthManager implements AuthProtocol {
     }
 
     @Override
-    public AuthResult login(String email, String password) {
+    public AuthResult login(String email, String password, boolean rememberMe) {
         User user = store.findByEmail(email);
         if (user == null) {
             return AuthResult.fail(R.string.auth_error_account_not_found);
@@ -60,9 +63,10 @@ public class AuthManager implements AuthProtocol {
         }
         if (user.isTwoFactorEnabled()) {
             pendingUser = user;
+            pendingRememberMe = rememberMe;
             return AuthResult.twoFactorRequired();
         }
-        session.saveSession(user);
+        session.saveSession(user, rememberMe);
         return AuthResult.ok();
     }
 
@@ -74,8 +78,8 @@ public class AuthManager implements AuthProtocol {
         if (!TWO_FACTOR_CODE.equals(code)) {
             return AuthResult.fail(R.string.auth_error_invalid_code);
         }
-        session.saveSession(pendingUser);
-        pendingUser = null;
+        session.saveSession(pendingUser, pendingRememberMe);
+        clearPending();
         return AuthResult.ok();
     }
 
@@ -103,7 +107,18 @@ public class AuthManager implements AuthProtocol {
     }
 
     @Override
+    public void setTwoFactorEnabled(String email, boolean enabled) {
+        User user = store.findByEmail(email);
+        if (user == null) {
+            return;
+        }
+        user.setTwoFactorEnabled(enabled);
+        store.save(user);
+    }
+
+    @Override
     public void clearPending() {
         pendingUser = null;
+        pendingRememberMe = false;
     }
 }

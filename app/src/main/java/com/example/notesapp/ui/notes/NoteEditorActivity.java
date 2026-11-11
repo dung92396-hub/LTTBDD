@@ -1,17 +1,10 @@
 package com.example.notesapp.ui.notes;
 
-import android.content.ActivityNotFoundException;
-import android.content.Intent;
-import android.graphics.Color;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.View;
 import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
@@ -22,22 +15,24 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.AuthManager;
-import com.example.notesapp.data.NoteRepository;
-import com.example.notesapp.data.model.Attachment;
+import com.example.notesapp.data.auth.AuthManager;
+import com.example.notesapp.data.local.NoteRepository;
 import com.example.notesapp.data.model.Note;
-import com.example.notesapp.protocol.NoteProtocol;
-import com.example.notesapp.protocol.SessionProtocol;
-import com.example.notesapp.ui.auth.LoginActivity;
-import com.example.notesapp.util.FileUtils;
-import com.example.notesapp.util.NotePalette;
-import com.example.notesapp.util.ThemeManager;
+import com.example.notesapp.domain.auth.SessionProtocol;
+import com.example.notesapp.domain.note.NoteProtocol;
+import com.example.notesapp.ui.common.Navigation;
+import com.example.notesapp.ui.notes.widget.AttachmentSection;
+import com.example.notesapp.ui.theme.ColorUtils;
+import com.example.notesapp.ui.theme.NotePalette;
+import com.example.notesapp.ui.theme.ThemeManager;
+import com.example.notesapp.ui.theme.WindowChrome;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
 
-import java.util.ArrayList;
-import java.util.List;
-
+/**
+ * Trình soạn thảo ghi chú: tạo mới hoặc sửa ghi chú của người dùng đang đăng nhập.
+ * Danh sách đính kèm được quản lý riêng ở {@link AttachmentSection}.
+ */
 public class NoteEditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_NOTE_ID = "extra_note_id";
@@ -48,31 +43,23 @@ public class NoteEditorActivity extends AppCompatActivity {
     private static final String STATE_PINNED = "state_pinned";
     private static final String STATE_ATTACHMENTS = "state_attachments";
 
-    private static final String[] NOTE_COLORS = NotePalette.COLORS;
-
     private NoteProtocol repository;
     private SessionProtocol session;
     private Note note;
     private boolean isNew;
-    private int colorIndex;
-    private int backgroundColor = Color.WHITE;
     private String originalColor;
     private boolean originalPinned;
 
-    private MaterialToolbar toolbar;
     private MaterialCardView editorContainer;
     private EditText etTitle;
     private EditText etContent;
-    private LinearLayout llAttachments;
-    private TextView tvNoAttachments;
-
-    private final List<Attachment> workingAttachments = new ArrayList<>();
+    private AttachmentSection attachments;
 
     private final ActivityResultLauncher<String[]> filePicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
                 if (uri != null) {
-                    addAttachment(uri);
+                    attachments.add(uri);
                 }
             });
 
@@ -82,50 +69,21 @@ public class NoteEditorActivity extends AppCompatActivity {
 
         session = AuthManager.get(this).session();
         if (!session.isLoggedIn()) {
-            goToLogin();
+            Navigation.goToLogin(this);
             return;
         }
         repository = NoteRepository.get(this);
 
-        String noteId = getIntent().getStringExtra(EXTRA_NOTE_ID);
-        if (noteId != null) {
-            Note stored = repository.findById(noteId);
-            if (stored == null || !isOwnedBySession(stored)) {
-                Toast.makeText(this, R.string.toast_note_not_found, Toast.LENGTH_SHORT).show();
-                finish();
-                return;
-            }
-            note = stored.copy();
+        if (!loadNote()) {
+            return;
         }
-        isNew = note == null;
-        if (isNew) {
-            note = new Note(session.getEmail(), "", "");
-        }
-        if (NotePalette.indexOf(note.getColor()) < 0) {
-            note.setColor(NOTE_COLORS[0]);
-        }
-        workingAttachments.addAll(note.getAttachments());
-        colorIndex = indexOfColor(note.getColor());
-        originalColor = note.getColor();
-        originalPinned = note.isPinned();
 
         setContentView(R.layout.activity_note_editor);
-
-        toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        ThemeManager.applyAccent(this, toolbar);
-        toolbar.setTitle(isNew ? R.string.note_new_title : R.string.note_edit_title);
-        toolbar.setNavigationOnClickListener(v -> attemptClose());
-
-        editorContainer = findViewById(R.id.editor_container);
-        etTitle = findViewById(R.id.et_title);
-        etContent = findViewById(R.id.et_content);
-        llAttachments = findViewById(R.id.ll_attachments);
-        tvNoAttachments = findViewById(R.id.tv_no_attachments);
+        bindViews();
 
         etTitle.setText(note.getTitle());
         etContent.setText(note.getContent());
-
+        attachments.set(note.getAttachments());
         applyNoteColor();
 
         if (savedInstanceState != null) {
@@ -140,40 +98,49 @@ public class NoteEditorActivity extends AppCompatActivity {
         });
     }
 
-    @Override
-    protected void onSaveInstanceState(@NonNull Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putString(STATE_TITLE, etTitle.getText().toString());
-        outState.putString(STATE_CONTENT, etContent.getText().toString());
-        outState.putString(STATE_COLOR, note.getColor());
-        outState.putBoolean(STATE_PINNED, note.isPinned());
-        outState.putSerializable(STATE_ATTACHMENTS, new ArrayList<>(workingAttachments));
+    /**
+     * Nạp ghi chú theo id nhận được; tạo ghi chú trắng nếu không có id.
+     *
+     * @return {@code false} nếu không được phép mở (chưa đăng nhập / ghi chú không tồn tại).
+     */
+    private boolean loadNote() {
+        String noteId = getIntent().getStringExtra(EXTRA_NOTE_ID);
+        if (noteId == null) {
+            note = new Note(session.getEmail(), "", "");
+            isNew = true;
+        } else {
+            Note stored = repository.findById(session.getEmail(), noteId);
+            if (stored == null) {
+                Toast.makeText(this, R.string.toast_note_not_found, Toast.LENGTH_SHORT).show();
+                finish();
+                return false;
+            }
+            note = stored.copy();
+            isNew = false;
+        }
+
+        if (NotePalette.indexOf(note.getColor()) < 0) {
+            note.setColor(NotePalette.COLORS[0]);
+        }
+        originalColor = note.getColor();
+        originalPinned = note.isPinned();
+        return true;
     }
 
-    private void restoreWorkingState(Bundle state) {
-        String title = state.getString(STATE_TITLE, note.getTitle());
-        String content = state.getString(STATE_CONTENT, note.getContent());
-        etTitle.setText(title);
-        etContent.setText(content);
+    private void bindViews() {
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        setSupportActionBar(toolbar);
+        WindowChrome.applyAccent(this, toolbar);
+        toolbar.setTitle(isNew ? R.string.note_new_title : R.string.note_edit_title);
+        toolbar.setNavigationOnClickListener(v -> attemptClose());
 
-        String color = state.getString(STATE_COLOR, note.getColor());
-        if (color != null) {
-            note.setColor(color);
-            colorIndex = indexOfColor(color);
-        }
-        note.setPinned(state.getBoolean(STATE_PINNED, note.isPinned()));
-
-        Object restored = state.getSerializable(STATE_ATTACHMENTS);
-        if (restored instanceof List) {
-            workingAttachments.clear();
-            for (Object item : (List<?>) restored) {
-                if (item instanceof Attachment) {
-                    workingAttachments.add((Attachment) item);
-                }
-            }
-        }
-        applyNoteColor();
-        invalidateOptionsMenu();
+        editorContainer = findViewById(R.id.editor_container);
+        etTitle = findViewById(R.id.et_title);
+        etContent = findViewById(R.id.et_content);
+        attachments = new AttachmentSection(
+                this,
+                findViewById(R.id.ll_attachments),
+                findViewById(R.id.tv_no_attachments));
     }
 
     @Override
@@ -185,7 +152,7 @@ public class NoteEditorActivity extends AppCompatActivity {
         }
         MenuItem pin = menu.findItem(R.id.action_pin);
         if (pin != null) {
-            pin.setTitle(note != null && note.isPinned() ? R.string.unpin : R.string.pin);
+            pin.setTitle(note.isPinned() ? R.string.unpin : R.string.pin);
         }
         return true;
     }
@@ -234,7 +201,7 @@ public class NoteEditorActivity extends AppCompatActivity {
         note.setOwnerEmail(session.getEmail());
         note.setTitle(title);
         note.setContent(content);
-        note.setAttachments(new ArrayList<>(workingAttachments));
+        note.setAttachments(attachments.snapshot());
         repository.upsert(note);
 
         Toast.makeText(this, R.string.toast_note_saved, Toast.LENGTH_SHORT).show();
@@ -246,8 +213,8 @@ public class NoteEditorActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setMessage(R.string.delete_note_confirm)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
-                    if (!isNew && isOwnedBySession(note)) {
-                        repository.delete(note.getId());
+                    if (!isNew) {
+                        repository.delete(session.getEmail(), note.getId());
                     }
                     Toast.makeText(this, R.string.toast_note_deleted, Toast.LENGTH_SHORT).show();
                     finish();
@@ -257,16 +224,16 @@ public class NoteEditorActivity extends AppCompatActivity {
     }
 
     private void attemptClose() {
-        if (hasUnsavedChanges()) {
-            new AlertDialog.Builder(this)
-                    .setMessage(R.string.discard_note_confirm)
-                    .setPositiveButton(R.string.save, (dialog, which) -> saveNote())
-                    .setNeutralButton(R.string.discard, (dialog, which) -> finish())
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
-        } else {
+        if (!hasUnsavedChanges()) {
             finish();
+            return;
         }
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.discard_note_confirm)
+                .setPositiveButton(R.string.save, (dialog, which) -> saveNote())
+                .setNeutralButton(R.string.discard, (dialog, which) -> finish())
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private boolean hasUnsavedChanges() {
@@ -274,104 +241,57 @@ public class NoteEditorActivity extends AppCompatActivity {
         String content = etContent.getText().toString();
         return !title.equals(note.getTitle())
                 || !content.equals(note.getContent())
-                || workingAttachments.size() != note.getAttachments().size()
+                || attachments.snapshot().size() != note.getAttachments().size()
                 || !note.getColor().equals(originalColor)
                 || note.isPinned() != originalPinned;
     }
 
     private void cycleColor() {
-        colorIndex = (colorIndex + 1) % NOTE_COLORS.length;
-        note.setColor(NOTE_COLORS[colorIndex]);
+        note.setColor(NotePalette.next(note.getColor()));
         applyNoteColor();
         Toast.makeText(this, R.string.toast_color_changed, Toast.LENGTH_SHORT).show();
     }
 
+    /**
+     * Đổi màu nền ghi chú + màu chữ/hint tương ứng, rồi vẽ lại đính kèm.
+     */
     private void applyNoteColor() {
-        backgroundColor = NotePalette.resolve(this, note.getColor());
-        int textColor = ThemeManager.contrastingTextColor(backgroundColor);
-        int hintColor = withAlpha(textColor, 0.5f);
+        int background = NotePalette.resolve(this, note.getColor());
+        int textColor = ThemeManager.contrastingTextColor(background);
+        int hintColor = ColorUtils.withAlpha(textColor, 0.5f);
 
-        if (editorContainer != null) {
-            editorContainer.setCardBackgroundColor(backgroundColor);
-        }
+        editorContainer.setCardBackgroundColor(background);
         etTitle.setTextColor(textColor);
         etTitle.setHintTextColor(hintColor);
         etContent.setTextColor(textColor);
         etContent.setHintTextColor(hintColor);
 
-        renderAttachments();
+        attachments.render(textColor);
     }
 
-    private void addAttachment(Uri uri) {
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-            // Một số nhà cung cấp không cấp quyền lâu dài.
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_TITLE, etTitle.getText().toString());
+        outState.putString(STATE_CONTENT, etContent.getText().toString());
+        outState.putString(STATE_COLOR, note.getColor());
+        outState.putBoolean(STATE_PINNED, note.isPinned());
+        outState.putSerializable(STATE_ATTACHMENTS, attachments.snapshot());
+    }
+
+    private void restoreWorkingState(Bundle state) {
+        etTitle.setText(state.getString(STATE_TITLE, note.getTitle()));
+        etContent.setText(state.getString(STATE_CONTENT, note.getContent()));
+
+        String color = state.getString(STATE_COLOR, note.getColor());
+        if (NotePalette.indexOf(color) < 0) {
+            color = NotePalette.COLORS[0];
         }
+        note.setColor(color);
+        note.setPinned(state.getBoolean(STATE_PINNED, note.isPinned()));
+        attachments.restore(state.getSerializable(STATE_ATTACHMENTS));
 
-        Attachment attachment = new Attachment(
-                uri.toString(),
-                FileUtils.getDisplayName(this, uri),
-                getContentResolver().getType(uri),
-                FileUtils.getSize(this, uri));
-        workingAttachments.add(attachment);
-        renderAttachments();
-    }
-
-    private void renderAttachments() {
-        llAttachments.removeAllViews();
-        tvNoAttachments.setVisibility(workingAttachments.isEmpty() ? View.VISIBLE : View.GONE);
-
-        int textColor = ThemeManager.contrastingTextColor(backgroundColor);
-        for (Attachment attachment : workingAttachments) {
-            TextView item = new TextView(this);
-            String size = FileUtils.formatSize(this, attachment.getSize());
-            String label = attachment.getName() == null
-                    ? getString(R.string.attachment_default)
-                    : attachment.getName();
-            item.setText(size.isEmpty() ? label : label + " • " + size);
-            item.setTextColor(textColor);
-            item.setTextSize(14f);
-            item.setPadding(0, 14, 0, 14);
-            item.setOnClickListener(v -> openAttachment(attachment));
-            llAttachments.addView(item);
-        }
-    }
-
-    private void openAttachment(Attachment attachment) {
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(Uri.parse(attachment.getUri()), attachment.getMimeType());
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        try {
-            startActivity(intent);
-        } catch (ActivityNotFoundException e) {
-            Toast.makeText(this, R.string.toast_demo_feature, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private int withAlpha(int color, float alpha) {
-        int a = Math.round(Color.alpha(color) * alpha);
-        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color));
-    }
-
-    private int indexOfColor(String color) {
-        int index = NotePalette.indexOf(color);
-        return index >= 0 ? index : 0;
-    }
-
-    private boolean isOwnedBySession(Note candidate) {
-        String email = session.getEmail();
-        return email != null
-                && candidate.getOwnerEmail() != null
-                && email.equalsIgnoreCase(candidate.getOwnerEmail());
-    }
-
-    private void goToLogin() {
-        Intent intent = new Intent(this, LoginActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
+        applyNoteColor();
+        invalidateOptionsMenu();
     }
 }
-

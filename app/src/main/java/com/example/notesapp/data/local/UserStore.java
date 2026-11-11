@@ -1,16 +1,14 @@
-package com.example.notesapp.data;
+package com.example.notesapp.data.local;
 
 import android.content.Context;
 import android.content.SharedPreferences;
 
 import com.example.notesapp.data.model.User;
-import com.example.notesapp.protocol.UserDirectory;
+import com.example.notesapp.domain.auth.UserDirectory;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -91,38 +89,19 @@ public class UserStore implements UserDirectory {
         if (raw == null) {
             return;
         }
-        try {
-            JSONArray array = new JSONArray(raw);
-            for (int i = 0; i < array.length(); i++) {
-                JSONObject o = array.getJSONObject(i);
-                User user = new User();
-                user.setEmail(o.optString("email"));
-                user.setDisplayName(o.optString("displayName"));
-                user.setPassword(o.optString("password"));
-                user.setTwoFactorEnabled(o.optBoolean("twoFactorEnabled"));
-                if (user.getEmail() != null && !user.getEmail().isEmpty()) {
-                    users.put(key(user.getEmail()), user);
-                }
-            }
-        } catch (JSONException ignored) {
+        List<User> stored = UserJson.parseList(raw);
+        if (stored == null) {
             // Dữ liệu hỏng -> bỏ qua, tài khoản demo sẽ được tạo lại.
+            return;
+        }
+        for (User user : stored) {
+            users.put(key(user.getEmail()), user);
         }
     }
 
     private void persist() {
-        JSONArray array = new JSONArray();
-        for (User user : users.values()) {
-            JSONObject o = new JSONObject();
-            try {
-                o.put("email", user.getEmail());
-                o.put("displayName", user.getDisplayName());
-                o.put("password", user.getPassword());
-                o.put("twoFactorEnabled", user.isTwoFactorEnabled());
-            } catch (JSONException ignored) {
-                // Không xảy ra với các khóa cố định.
-            }
-            array.put(o);
-        }
-        prefs.edit().putString(KEY_USERS, array.toString()).apply();
+        prefs.edit()
+                .putString(KEY_USERS, UserJson.serializeList(new ArrayList<>(users.values())))
+                .apply();
     }
 }

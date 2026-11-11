@@ -14,14 +14,14 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.AuthManager;
-import com.example.notesapp.data.UserStore;
-import com.example.notesapp.data.model.User;
-import com.example.notesapp.protocol.AuthProtocol;
-import com.example.notesapp.protocol.AuthResult;
-import com.example.notesapp.protocol.SessionProtocol;
-import com.example.notesapp.ui.notes.NoteListActivity;
-import com.example.notesapp.util.ThemeManager;
+import com.example.notesapp.data.auth.AuthManager;
+import com.example.notesapp.data.local.UserStore;
+import com.example.notesapp.domain.auth.AuthProtocol;
+import com.example.notesapp.domain.auth.AuthResult;
+import com.example.notesapp.domain.auth.SessionProtocol;
+import com.example.notesapp.ui.common.Navigation;
+import com.example.notesapp.ui.theme.ThemeManager;
+import com.example.notesapp.ui.theme.WindowChrome;
 
 public class LoginActivity extends AppCompatActivity {
 
@@ -52,12 +52,12 @@ public class LoginActivity extends AppCompatActivity {
         session = auth.session();
 
         if (session.isRemembered()) {
-            openNotes();
+            Navigation.openNotes(this);
             return;
         }
 
         setContentView(R.layout.activity_login);
-        ThemeManager.applyStatusBar(this);
+        WindowChrome.applyStatusBar(this);
         bindViews();
         bindActions();
     }
@@ -97,26 +97,19 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        AuthResult result = auth.login(email, password);
+        AuthResult result = auth.login(email, password, cbRemember.isChecked());
         if (!result.success) {
             Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
             return;
         }
 
         if (result.requiresTwoFactor) {
-            Intent intent = new Intent(this, TwoFactorActivity.class);
-            intent.putExtra(TwoFactorActivity.EXTRA_EMAIL, email);
-            intent.putExtra(TwoFactorActivity.EXTRA_REMEMBER, cbRemember.isChecked());
-            startActivity(intent);
+            startActivity(new Intent(this, TwoFactorActivity.class));
             return;
         }
 
-        User user = auth.users().findByEmail(email);
-        if (user != null) {
-            session.saveSession(user, cbRemember.isChecked());
-        }
         Toast.makeText(this, R.string.toast_login_success, Toast.LENGTH_SHORT).show();
-        openNotes();
+        Navigation.openNotes(this);
     }
 
     private void fillDemoAccount() {
@@ -124,13 +117,6 @@ public class LoginActivity extends AppCompatActivity {
         etPassword.setText(UserStore.DEMO_PASSWORD);
         etPassword.requestFocus();
         Toast.makeText(this, R.string.toast_demo_filled, Toast.LENGTH_SHORT).show();
-    }
-
-    private void openNotes() {
-        Intent intent = new Intent(this, NoteListActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(intent);
-        finish();
     }
 
     private void demoFeature() {

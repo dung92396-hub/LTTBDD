@@ -1,6 +1,5 @@
 package com.example.notesapp.ui.settings;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RadioGroup;
@@ -11,12 +10,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.AuthManager;
+import com.example.notesapp.data.auth.AuthManager;
 import com.example.notesapp.data.model.User;
-import com.example.notesapp.protocol.AuthProtocol;
-import com.example.notesapp.protocol.SessionProtocol;
-import com.example.notesapp.ui.auth.LoginActivity;
-import com.example.notesapp.util.ThemeManager;
+import com.example.notesapp.domain.auth.AuthProtocol;
+import com.example.notesapp.domain.auth.SessionProtocol;
+import com.example.notesapp.ui.common.Navigation;
+import com.example.notesapp.ui.theme.ThemeManager;
+import com.example.notesapp.ui.theme.WindowChrome;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -40,7 +40,7 @@ public class SettingsActivity extends AppCompatActivity {
         setContentView(R.layout.activity_settings);
 
         toolbar = findViewById(R.id.toolbar);
-        ThemeManager.applyAccent(this, toolbar);
+        WindowChrome.applyAccent(this, toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
 
         setupTheme();
@@ -68,7 +68,7 @@ public class SettingsActivity extends AppCompatActivity {
         bindSwatch(R.id.swatch_olive, R.color.accent_olive);
         bindSwatch(R.id.swatch_terracotta, R.color.accent_terracotta);
 
-        ThemeManager.applyAccent(this, toolbar);
+        WindowChrome.applyAccent(this, toolbar);
     }
 
     private void bindSwatch(int viewId, int colorRes) {
@@ -76,7 +76,7 @@ public class SettingsActivity extends AppCompatActivity {
         final int color = ContextCompat.getColor(this, colorRes);
         swatch.setOnClickListener(v -> {
             ThemeManager.setAccent(this, color);
-            ThemeManager.applyAccent(this, toolbar);
+            WindowChrome.applyAccent(this, toolbar);
             Toast.makeText(this, R.string.accent_color, Toast.LENGTH_SHORT).show();
         });
     }
@@ -92,14 +92,15 @@ public class SettingsActivity extends AppCompatActivity {
         swTwoFactor.setChecked(user.isTwoFactorEnabled());
         swTwoFactor.setOnCheckedChangeListener((buttonView, isChecked) -> {
             user.setTwoFactorEnabled(isChecked);
-            auth.users().save(user);
+            auth.setTwoFactorEnabled(user.getEmail(), isChecked);
         });
     }
 
     private void setupAccount() {
         TextView tvAccount = findViewById(R.id.tv_account);
         if (user != null) {
-            tvAccount.setText(user.getDisplayName() + "\n" + user.getEmail());
+            tvAccount.setText(getString(
+                    R.string.account_summary, user.getDisplayName(), user.getEmail()));
         } else {
             tvAccount.setText(session.getEmail());
         }
@@ -107,10 +108,7 @@ public class SettingsActivity extends AppCompatActivity {
         MaterialButton btnLogout = findViewById(R.id.btn_logout);
         btnLogout.setOnClickListener(v -> {
             session.logout();
-            Intent intent = new Intent(this, LoginActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-            startActivity(intent);
-            finish();
+            Navigation.goToLogin(this);
         });
     }
 }

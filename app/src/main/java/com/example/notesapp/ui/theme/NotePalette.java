@@ -1,4 +1,4 @@
-package com.example.notesapp.util;
+package com.example.notesapp.ui.theme;
 
 import android.content.Context;
 import android.graphics.Color;

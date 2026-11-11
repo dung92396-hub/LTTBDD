@@ -1,4 +1,4 @@
-package com.example.notesapp.protocol;
+package com.example.notesapp.domain.auth;
 
 import com.example.notesapp.data.model.User;
 
