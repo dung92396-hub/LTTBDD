@@ -15,11 +15,13 @@ com.example.notesapp
 ├── data/                    Hiện thực dữ liệu / chức năng
 │   ├── model/               Note, User, Attachment
 │   ├── auth/                AuthManager
-│   └── local/               UserStore, SessionManager, NoteRepository, JSON mappers
+│   └── local/               UserStore, SessionManager, NoteRepository
+│       └── room/            AppDatabase, UserDao, NoteDao, Converters
 ├── ui/                      Giao diện
-│   ├── auth/                Login, Register, ForgotPassword, TwoFactor
-│   ├── notes/               NoteList, NoteEditor + widget/ (NoteAdapter, AttachmentSection)
-│   ├── settings/            SettingsActivity
+│   ├── MainActivity         Host nhiều fragment (Notes / Settings) + BottomNavigationView
+│   ├── auth/                AuthActivity + Login/Register/ForgotPassword/TwoFactor fragment
+│   ├── notes/               NoteListFragment, NoteEditorFragment, NoteEditorActivity + widget/
+│   ├── settings/            SettingsFragment
 │   ├── common/              Navigation
 │   └── theme/               ThemeManager, WindowChrome, NotePalette, ColorUtils
 └── util/                    Tiện ích nền tảng (FileUtils)
@@ -28,14 +30,17 @@ com.example.notesapp
 ## 2. Sơ đồ liên kết
 
 ```
-RegisterActivity ─┐
-LoginActivity ────┼──> AuthProtocol ──> UserDirectory (UserStore)
-ForgotPassword ───┤                 └──> SessionProtocol (SessionManager)
-TwoFactorActivity ┘                            │
-                                               ▼
-NoteListActivity ──> NoteProtocol ──> NoteRepository (lọc theo ownerEmail)
-NoteEditorActivity ┘
-SettingsActivity ──> AuthProtocol (đổi 2FA / đăng xuất)
+AuthActivity (host)
+├── LoginFragment ────┐
+├── RegisterFragment ─┼──> AuthProtocol ──> UserDirectory (UserStore)
+├── ForgotPassword ───┤                └──> SessionProtocol (SessionManager)
+└── TwoFactorFragment ┘                         │
+                                                ▼
+MainActivity (host)
+├── NoteListFragment ──> NoteProtocol ──> NoteRepository (lọc theo ownerEmail)
+└── SettingsFragment ──> AuthProtocol (đổi 2FA / đăng xuất)
+
+NoteEditorActivity ──> NoteEditorFragment ──> NoteProtocol
 ```
 
 ## 3. Các hợp đồng
@@ -53,19 +58,19 @@ thật (REST/JWT/Firebase) mà không phải sửa UI.
 
 ## 4. Luồng xác thực
 
-1. **Đăng ký** (`RegisterActivity`) → `AuthProtocol.register()` → lưu `User` vào
+1. **Đăng ký** (`RegisterFragment`) → `AuthProtocol.register()` → lưu `User` vào
    `UserDirectory`. Email được chuẩn hóa chữ thường, kiểm tra trùng và định dạng.
-2. **Đăng nhập** (`LoginActivity`) → `AuthProtocol.login(email, password, rememberMe)`.
+2. **Đăng nhập** (`LoginFragment`) → `AuthProtocol.login(email, password, rememberMe)`.
    - Sai tài khoản/mật khẩu → trả `AuthResult.fail(...)`.
    - Tài khoản bật 2FA → trả `AuthResult.twoFactorRequired()`; `AuthManager` giữ
-     tạm người dùng + cờ ghi nhớ, UI chỉ mở `TwoFactorActivity`.
+     tạm người dùng + cờ ghi nhớ, `AuthActivity` mở `TwoFactorFragment`.
    - Hợp lệ → `AuthManager` tự gọi `SessionProtocol.saveSession(user, rememberMe)`.
-3. **2FA** (`TwoFactorActivity`) → `AuthProtocol.verifyTwoFactor("123456")`;
+3. **2FA** (`TwoFactorFragment`) → `AuthProtocol.verifyTwoFactor("123456")`;
    thành công thì `AuthManager` lưu phiên với cờ ghi nhớ đã giữ tạm.
 4. **Phiên** → `SessionProtocol.getEmail()` là khóa liên kết tài khoản với ghi chú.
-5. **Ghi chú** (`NoteListActivity`/`NoteEditorActivity`) → `NoteProtocol` với
+5. **Ghi chú** (`NoteListFragment`/`NoteEditorFragment`) → `NoteProtocol` với
    `ownerEmail = session.getEmail()`.
-6. **Đăng xuất** → `SessionProtocol.logout()` và quay về `LoginActivity`.
+6. **Đăng xuất** → `SessionProtocol.logout()` và quay về `AuthActivity`.
 
 ## 5. Tài khoản demo
 
@@ -80,14 +85,27 @@ Tài khoản được tạo tự động ở lần chạy đầu (`UserStore`) v
 Người dùng cũng có thể tạo tài khoản mới ở màn hình Đăng ký; tài khoản này được
 lưu bền và đăng nhập được ngay.
 
-## 6. Khóa lưu trữ cục bộ
+## 6. Lưu trữ cục bộ
+
+Tài khoản và ghi chú được lưu trong Room database `notes-app.db`
+(`AppDatabase`, phiên bản 1):
+
+| Bảng | Khóa chính | Nội dung |
+| --- | --- | --- |
+| `users` | `email` | Tài khoản: tên hiển thị, mật khẩu, cờ 2FA. |
+| `notes` | `id` | Ghi chú + tệp đính kèm (index `ownerEmail`). |
+
+`UserStore` và `NoteRepository` tự migrate dữ liệu JSON cũ từ
+SharedPreferences sang Room trong lần chạy đầu tiên.
+
+SharedPreferences vẫn được dùng cho dữ liệu phiên và giao diện:
 
 | SharedPreferences | Khóa | Nội dung |
 | --- | --- | --- |
-| `users_store` | `users` | Danh sách tài khoản (JSON). |
 | `session_prefs` | `email`, `display_name`, `remember_me` | Phiên đăng nhập. |
-| `notes_store` | `notes` | Danh sách ghi chú + tệp đính kèm (JSON). |
 | `theme_prefs` | `theme_mode`, `accent_color` | Giao diện sáng/tối và màu nhấn. |
+| `users_store` | `users`, `seed_version`, `room_migrated` | Dữ liệu JSON cũ + cờ migrate/seed. |
+| `notes_store` | `notes`, `room_migrated`, `room_initialized` | Dữ liệu JSON cũ + cờ migrate/seed. |
 
 ## 7. Mở rộng
 

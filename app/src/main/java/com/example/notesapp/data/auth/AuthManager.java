@@ -1,6 +1,7 @@
 package com.example.notesapp.data.auth;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.util.Patterns;
 
 import com.example.notesapp.R;
@@ -58,7 +59,7 @@ public class AuthManager implements AuthProtocol {
         if (user == null) {
             return AuthResult.fail(R.string.auth_error_account_not_found);
         }
-        if (!user.getPassword().equals(password)) {
+        if (!TextUtils.equals(user.getPassword(), password)) {
             return AuthResult.fail(R.string.auth_error_wrong_password);
         }
         if (user.isTwoFactorEnabled()) {
