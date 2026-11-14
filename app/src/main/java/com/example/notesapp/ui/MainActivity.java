@@ -10,8 +10,9 @@ import androidx.fragment.app.FragmentTransaction;
 
 import com.example.notesapp.R;
 import com.example.notesapp.data.auth.AuthManager;
+import com.example.notesapp.data.local.UserStore;
+import com.example.notesapp.data.model.User;
 import com.example.notesapp.domain.auth.SessionProtocol;
-import com.example.notesapp.ui.common.Navigation;
 import com.example.notesapp.ui.notes.NoteListFragment;
 import com.example.notesapp.ui.settings.SettingsFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
@@ -34,11 +35,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        SessionProtocol session = AuthManager.get(this).session();
-        if (!session.isLoggedIn()) {
-            Navigation.goToLogin(this);
-            return;
-        }
+        ensureDefaultSession();
 
         setContentView(R.layout.activity_main);
         bottomNav = findViewById(R.id.bottom_nav);
@@ -55,6 +52,25 @@ public class MainActivity extends AppCompatActivity {
             bottomNav.setSelectedItemId(selectedItem);
         }
         setupBackNavigation();
+    }
+
+    /**
+     * Ứng dụng không còn màn hình đăng nhập: luôn mở bằng tài khoản demo cục bộ
+     * để danh sách ghi chú có chủ sở hữu ổn định.
+     */
+    private void ensureDefaultSession() {
+        AuthManager auth = AuthManager.get(this);
+        SessionProtocol session = auth.session();
+        if (session.isLoggedIn()) {
+            return;
+        }
+
+        User demo = auth.users().findByEmail(UserStore.DEMO_EMAIL);
+        if (demo == null) {
+            demo = new User(UserStore.DEMO_EMAIL, UserStore.DEMO_NAME, UserStore.DEMO_PASSWORD);
+            auth.users().save(demo);
+        }
+        session.saveSession(demo, true);
     }
 
     @Override

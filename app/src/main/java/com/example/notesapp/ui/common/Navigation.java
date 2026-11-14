@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Intent;
 
 import com.example.notesapp.ui.MainActivity;
-import com.example.notesapp.ui.auth.AuthActivity;
 
 /**
  * Điều hướng giữa các màn hình chính, luôn xóa hết activity cũ trong stack.
@@ -15,14 +14,7 @@ public final class Navigation {
     }
 
     /**
-     * Đăng xuất / hết phiên: quay về màn hình đăng nhập.
-     */
-    public static void goToLogin(Activity from) {
-        startActivity(from, AuthActivity.class);
-    }
-
-    /**
-     * Đăng nhập thành công: mở màn hình chính (chứa các fragment ghi chú / cài đặt).
+     * Mở màn hình chính (chứa các fragment ghi chú / cài đặt).
      */
     public static void openNotes(Activity from) {
         startActivity(from, MainActivity.class);

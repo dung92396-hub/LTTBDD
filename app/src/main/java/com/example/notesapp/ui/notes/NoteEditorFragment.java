@@ -24,7 +24,6 @@ import com.example.notesapp.data.local.NoteRepository;
 import com.example.notesapp.data.model.Note;
 import com.example.notesapp.domain.auth.SessionProtocol;
 import com.example.notesapp.domain.note.NoteProtocol;
-import com.example.notesapp.ui.common.Navigation;
 import com.example.notesapp.ui.notes.widget.AttachmentSection;
 import com.example.notesapp.ui.theme.ColorUtils;
 import com.example.notesapp.ui.theme.NotePalette;
@@ -84,10 +83,6 @@ public class NoteEditorFragment extends Fragment {
         super.onCreate(savedInstanceState);
 
         session = AuthManager.get(requireContext()).session();
-        if (!session.isLoggedIn()) {
-            Navigation.goToLogin(requireActivity());
-            return;
-        }
         repository = NoteRepository.get(requireContext());
         allowed = loadNote();
     }

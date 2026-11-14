@@ -5,7 +5,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.RadioGroup;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -14,16 +13,9 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.auth.AuthManager;
-import com.example.notesapp.data.model.User;
-import com.example.notesapp.domain.auth.AuthProtocol;
-import com.example.notesapp.domain.auth.SessionProtocol;
-import com.example.notesapp.ui.common.Navigation;
 import com.example.notesapp.ui.theme.ThemeManager;
 import com.example.notesapp.ui.theme.WindowChrome;
 import com.google.android.material.appbar.MaterialToolbar;
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.materialswitch.MaterialSwitch;
 
 /**
  * Fragment cài đặt (giao diện, màu nhấn, bảo mật, tài khoản). Được host trong
@@ -31,9 +23,6 @@ import com.google.android.material.materialswitch.MaterialSwitch;
  */
 public class SettingsFragment extends Fragment {
 
-    private AuthProtocol auth;
-    private SessionProtocol session;
-    private User user;
     private MaterialToolbar toolbar;
 
     @Nullable
@@ -47,19 +36,12 @@ public class SettingsFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        auth = AuthManager.get(requireContext());
-        session = auth.session();
-        String email = session.getEmail();
-        user = email == null ? null : auth.users().findByEmail(email);
-
         toolbar = view.findViewById(R.id.toolbar);
         WindowChrome.applyAccent(requireActivity(), toolbar);
         toolbar.setNavigationIcon(null);
 
         setupTheme(view);
         setupAccent(view);
-        setupSecurity(view);
-        setupAccount(view);
     }
 
     private void setupTheme(View view) {
@@ -93,37 +75,6 @@ public class SettingsFragment extends Fragment {
             ThemeManager.setAccent(requireContext(), color);
             WindowChrome.applyAccent(requireActivity(), toolbar);
             Toast.makeText(requireContext(), labelRes, Toast.LENGTH_SHORT).show();
-        });
-    }
-
-    private void setupSecurity(View view) {
-        MaterialSwitch swTwoFactor = view.findViewById(R.id.sw_two_factor);
-
-        if (user == null) {
-            swTwoFactor.setEnabled(false);
-            return;
-        }
-
-        swTwoFactor.setChecked(user.isTwoFactorEnabled());
-        swTwoFactor.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            user.setTwoFactorEnabled(isChecked);
-            auth.setTwoFactorEnabled(user.getEmail(), isChecked);
-        });
-    }
-
-    private void setupAccount(View view) {
-        TextView tvAccount = view.findViewById(R.id.tv_account);
-        if (user != null) {
-            tvAccount.setText(getString(
-                    R.string.account_summary, user.getDisplayName(), user.getEmail()));
-        } else {
-            tvAccount.setText(session.getEmail());
-        }
-
-        MaterialButton btnLogout = view.findViewById(R.id.btn_logout);
-        btnLogout.setOnClickListener(v -> {
-            session.logout();
-            Navigation.goToLogin(requireActivity());
         });
     }
 }
