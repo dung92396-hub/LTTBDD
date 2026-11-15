@@ -6,6 +6,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.example.notesapp.protocol.AuthResult;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -42,7 +43,13 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         btnSend.setOnClickListener(v -> sendResetLink());
         tvBackLogin.setOnClickListener(v -> finish());
     }
-
+    private void showAuthError(AuthResult result) {
+        if (result.errorMessage != null) {
+            Toast.makeText(this, result.errorMessage, Toast.LENGTH_LONG).show();
+        } else if (result.messageRes != 0) {
+            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
+        }
+    }
     private void sendResetLink() {
         String email = etEmail.getText().toString().trim();
         if (TextUtils.isEmpty(email)) {
@@ -50,9 +57,15 @@ public class ForgotPasswordActivity extends AppCompatActivity {
             return;
         }
 
-        auth.requestPasswordReset(email);
-        tvStatus.setVisibility(TextView.VISIBLE);
-        tvStatus.setText(R.string.toast_reset_sent);
-        Toast.makeText(this, R.string.toast_reset_sent, Toast.LENGTH_SHORT).show();
+        auth.requestPasswordReset(email, result -> {
+            if (!result.success) {
+                showAuthError(result);
+                return;
+            }
+            tvStatus.setVisibility(TextView.VISIBLE);
+            tvStatus.setText(R.string.toast_reset_sent);
+            Toast.makeText(this, R.string.toast_reset_sent, Toast.LENGTH_SHORT).show();
+        });
     }
-}
+    }
+

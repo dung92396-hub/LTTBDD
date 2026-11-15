@@ -9,13 +9,12 @@ import com.example.notesapp.protocol.AuthProtocol;
 import com.example.notesapp.protocol.AuthResult;
 import com.example.notesapp.protocol.SessionProtocol;
 import com.example.notesapp.protocol.UserDirectory;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.UserProfileChangeRequest;
+import com.google.firebase.auth.AuthCredential;
+import com.google.firebase.auth.GoogleAuthProvider;
 
-/**
- * Xác thực giả lập: tài khoản lưu cục bộ, mật khẩu dạng plain text và mã 2FA cố định.
- * Thay bằng API/backend thật (JWT, OAuth2, Firebase Auth…) khi triển khai.
- *
- * <p>Đây là điểm nối của giao thức: Đăng ký → Đăng nhập → (2FA) → Phiên → Ghi chú.</p>
- */
 public class AuthManager implements AuthProtocol {
 
     public static final String TWO_FACTOR_CODE = "123456";
@@ -23,11 +22,13 @@ public class AuthManager implements AuthProtocol {
 
     private static AuthManager instance;
 
+    private final FirebaseAuth firebaseAuth;
     private final UserStore store;
     private final SessionManager session;
     private User pendingUser;
 
     private AuthManager(Context context) {
+        firebaseAuth = FirebaseAuth.getInstance();
         store = new UserStore(context);
         session = new SessionManager(context);
     }
@@ -50,22 +51,74 @@ public class AuthManager implements AuthProtocol {
     }
 
     @Override
-    public AuthResult login(String email, String password) {
-        User user = store.findByEmail(email);
-        if (user == null) {
-            return AuthResult.fail(R.string.auth_error_account_not_found);
-        }
-        if (!user.getPassword().equals(password)) {
-            return AuthResult.fail(R.string.auth_error_wrong_password);
-        }
-        if (user.isTwoFactorEnabled()) {
-            pendingUser = user;
-            return AuthResult.twoFactorRequired();
-        }
-        session.saveSession(user);
-        return AuthResult.ok();
-    }
+    public void login(String email, String password, AuthCallback callback) {
+        firebaseAuth.signInWithEmailAndPassword(email, password)
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        String msg = task.getException() != null
+                                ? task.getException().getLocalizedMessage()
+                                : "Đăng nhập thất bại";
+                        callback.onResult(AuthResult.fail(msg));
+                        return;
+                    }
 
+                    FirebaseUser fbUser = firebaseAuth.getCurrentUser();
+                    if (fbUser == null) {
+                        callback.onResult(AuthResult.fail(R.string.auth_error_account_not_found));
+                        return;
+                    }
+
+                    // Đồng bộ hoặc lấy thông tin user từ store cục bộ (để giữ trạng thái 2FA)
+                    User localUser = store.findByEmail(email);
+                    if (localUser == null) {
+                        String name = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
+                        localUser = new User(email, name, ""); // Không lưu mật khẩu plain text
+                        store.save(localUser);
+                    }
+
+                    if (localUser.isTwoFactorEnabled()) {
+                        pendingUser = localUser;
+                        callback.onResult(AuthResult.twoFactorRequired());
+                        return;
+                    }
+
+                    session.saveSession(localUser);
+                    callback.onResult(AuthResult.ok());
+                });
+    }
+    @Override
+    public void loginWithGoogle(String idToken, AuthCallback callback) {
+        AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
+        firebaseAuth.signInWithCredential(credential)
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        String msg = task.getException() != null
+                                ? task.getException().getLocalizedMessage()
+                                : "Đăng nhập Google thất bại";
+                        callback.onResult(AuthResult.fail(msg));
+                        return;
+                    }
+
+                    FirebaseUser fbUser = firebaseAuth.getCurrentUser();
+                    if (fbUser == null || fbUser.getEmail() == null) {
+                        callback.onResult(AuthResult.fail(R.string.auth_error_account_not_found));
+                        return;
+                    }
+
+                    String email = fbUser.getEmail();
+                    String name = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
+
+                    // Đồng bộ thông tin xuống UserStore cục bộ
+                    User localUser = store.findByEmail(email);
+                    if (localUser == null) {
+                        localUser = new User(email, name, "");
+                        store.save(localUser);
+                    }
+
+                    session.saveSession(localUser);
+                    callback.onResult(AuthResult.ok());
+                });
+    }
     @Override
     public AuthResult verifyTwoFactor(String code) {
         if (pendingUser == null) {
@@ -80,30 +133,69 @@ public class AuthManager implements AuthProtocol {
     }
 
     @Override
-    public AuthResult register(String displayName, String email, String password) {
+    public void register(String displayName, String email, String password, AuthCallback callback) {
         String normalizedEmail = email == null ? "" : email.trim();
         String normalizedName = displayName == null ? "" : displayName.trim();
+
         if (!Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
-            return AuthResult.fail(R.string.auth_error_invalid_email);
+            callback.onResult(AuthResult.fail(R.string.auth_error_invalid_email));
+            return;
         }
         if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
-            return AuthResult.fail(R.string.auth_error_short_password);
+            callback.onResult(AuthResult.fail(R.string.auth_error_short_password));
+            return;
         }
-        if (store.exists(normalizedEmail)) {
-            return AuthResult.fail(R.string.auth_error_email_used);
-        }
-        User user = new User(normalizedEmail, normalizedName, password);
-        store.save(user);
-        return AuthResult.ok();
+
+        firebaseAuth.createUserWithEmailAndPassword(normalizedEmail, password)
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        String msg = task.getException() != null
+                                ? task.getException().getLocalizedMessage()
+                                : "Đăng ký thất bại";
+                        callback.onResult(AuthResult.fail(msg));
+                        return;
+                    }
+
+                    FirebaseUser fbUser = firebaseAuth.getCurrentUser();
+                    if (fbUser != null) {
+                        // Cập nhật Display Name lên Firebase Profile
+                        UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
+                                .setDisplayName(normalizedName)
+                                .build();
+                        fbUser.updateProfile(profileUpdates).addOnCompleteListener(updateTask -> {
+                            User user = new User(normalizedEmail, normalizedName, "");
+                            store.save(user);
+                            firebaseAuth.signOut();
+                            callback.onResult(AuthResult.ok());
+                        });
+                    } else {
+                        User user = new User(normalizedEmail, normalizedName, "");
+                        store.save(user);
+                        firebaseAuth.signOut();
+                        callback.onResult(AuthResult.ok());
+                    }
+                });
     }
 
+
     @Override
-    public void requestPasswordReset(String email) {
-        // Luôn trả về thành công để tránh dò email tồn tại.
+    public void requestPasswordReset(String email, AuthCallback callback) {
+        firebaseAuth.sendPasswordResetEmail(email)
+                .addOnCompleteListener(task -> {
+                    if (task.isSuccessful()) {
+                        callback.onResult(AuthResult.ok());
+                    } else {
+                        String msg = task.getException() != null
+                                ? task.getException().getLocalizedMessage()
+                                : "Không thể gửi email khôi phục";
+                        callback.onResult(AuthResult.fail(msg));
+                    }
+                });
     }
 
     @Override
     public void clearPending() {
         pendingUser = null;
+        firebaseAuth.signOut();
     }
 }

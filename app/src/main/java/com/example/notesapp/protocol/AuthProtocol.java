@@ -5,14 +5,18 @@ package com.example.notesapp.protocol;
  * Đăng ký → Đăng nhập → (2FA) → Phiên → Danh sách ghi chú.
  */
 public interface AuthProtocol {
+    interface AuthCallback {
+        void onResult(AuthResult result);
+    }
 
-    AuthResult login(String email, String password);
+    void login(String email, String password, AuthCallback callback);
+    void loginWithGoogle(String idToken, AuthCallback callback);
 
     AuthResult verifyTwoFactor(String code);
 
-    AuthResult register(String displayName, String email, String password);
+    void register(String displayName, String email, String password, AuthCallback callback);
 
-    void requestPasswordReset(String email);
+    void requestPasswordReset(String email, AuthCallback callback);
 
     void clearPending();
 

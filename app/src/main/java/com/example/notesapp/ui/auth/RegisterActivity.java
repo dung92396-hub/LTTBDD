@@ -51,7 +51,13 @@ public class RegisterActivity extends AppCompatActivity {
         btnRegister.setOnClickListener(v -> attemptRegister());
         tvLogin.setOnClickListener(v -> finish());
     }
-
+    private void showAuthError(AuthResult result) {
+        if (result.errorMessage != null) {
+            Toast.makeText(this, result.errorMessage, Toast.LENGTH_LONG).show();
+        } else if (result.messageRes != 0) {
+            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
+        }
+    }
     private void attemptRegister() {
         String name = etName.getText().toString().trim();
         String email = etEmail.getText().toString().trim();
@@ -68,16 +74,16 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        AuthResult result = auth.register(name, email, password);
-        if (!result.success) {
-            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
-            return;
-        }
+        auth.register(name, email, password, result -> {
+            if (!result.success) {
+                showAuthError(result);
+                return;
+            }
 
-        Toast.makeText(this, R.string.toast_register_success, Toast.LENGTH_SHORT).show();
-        Intent data = new Intent();
-        data.putExtra(EXTRA_EMAIL, email);
-        setResult(RESULT_OK, data);
-        finish();
-    }
-}
+            Toast.makeText(this, R.string.toast_register_success, Toast.LENGTH_SHORT).show();
+            Intent data = new Intent();
+            data.putExtra(EXTRA_EMAIL, email);
+            setResult(RESULT_OK, data);
+            finish();
+        });
+}}
