@@ -1,5 +1,10 @@
 package com.example.notesapp.ui.notes;
 
+import android.Manifest;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Menu;
@@ -20,6 +25,8 @@ import com.example.notesapp.data.local.NoteRepository;
 import com.example.notesapp.data.model.Note;
 import com.example.notesapp.domain.auth.SessionProtocol;
 import com.example.notesapp.domain.note.NoteProtocol;
+import com.example.notesapp.receiver.ReminderReceiver;
+import com.example.notesapp.receiver.ReminderScheduler;
 import com.example.notesapp.ui.common.Navigation;
 import com.example.notesapp.ui.notes.widget.AttachmentSection;
 import com.example.notesapp.ui.theme.ColorUtils;
@@ -28,6 +35,14 @@ import com.example.notesapp.ui.theme.ThemeManager;
 import com.example.notesapp.ui.theme.WindowChrome;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.timepicker.MaterialTimePicker;
+import com.google.android.material.timepicker.TimeFormat;
+
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+import java.util.Timer;
 
 /**
  * Trình soạn thảo ghi chú: tạo mới hoặc sửa ghi chú của người dùng đang đăng nhập.
@@ -186,7 +201,86 @@ public class NoteEditorActivity extends AppCompatActivity {
             confirmDelete();
             return true;
         }
+        if (id == R.id.action_reminder){
+            checkPermissionAndShowReminderDialog();
+            return true;
+        }
         return super.onOptionsItemSelected(item);
+    }
+
+    private void checkPermissionAndShowReminderDialog() {
+        if (Build.VERSION.SDK_INT>= Build.VERSION_CODES.TIRAMISU){
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED){
+               requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS},
+                       101);
+            }
+        }
+        // nếu note đã có lịch nhắc hẹn -> hiển thị hộp thoại quản lý
+        if (note.getReminderTime() > System.currentTimeMillis()){
+            SimpleDateFormat simpleDateFormat = new SimpleDateFormat("HH:mm - dd/MM/yyyy", Locale.getDefault());
+            String timeStr = simpleDateFormat.format(new Date(note.getReminderTime()));
+
+            new AlertDialog.Builder(this)
+                    .setTitle("Quản lý nhắc hẹn")
+                    .setMessage("Ghi chú đã có lịch hẹn lúc:\n" + timeStr)
+                    .setPositiveButton("Đổi thời gian", (dialog, which) -> showReminderPicker())
+                    .setNegativeButton("Xóa nhắc hẹn", (dialog, which) -> cancelReminder())
+                    .setNeutralButton("Đóng", null)
+                    .show();
+        } else {
+            showReminderPicker();
+        }
+    }
+    private void cancelReminder() {
+        // hủy báo thức trong hệ thống AlarmManager
+        ReminderScheduler.cancel(this,note);
+        // xóa mốc thời gian trong note
+        note.setReminderTime(0);
+        // cập nhật lưu vào kho dữ liệu
+        repository.upsert(note);
+        Toast.makeText(this, "Đã xóa nhắc hẹn thành công", Toast.LENGTH_SHORT).show();
+
+    }
+
+    private void showReminderPicker() {
+        Calendar calendar = Calendar.getInstance();
+        if (note.getReminderTime() > System.currentTimeMillis()){
+            calendar.setTimeInMillis(note.getReminderTime());
+        }
+        // chọn ngày
+        new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
+            calendar.set(Calendar.YEAR, year);
+            calendar.set(Calendar.MONTH, month);
+            calendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+
+            TimePickerDialog timerPickerDialog = new TimePickerDialog(this,
+                    android.R.style.Theme_Holo_Light_Dialog_NoActionBar,
+                    (view1, hourOfDay, minute) -> {
+                        calendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
+                        calendar.set(Calendar.MINUTE, minute);
+                        calendar.set(Calendar.SECOND, 0);
+
+                        if (calendar.getTimeInMillis() <= System.currentTimeMillis()) {
+                            Toast.makeText(this, "Vui lòng chọn thời gian",
+                                    Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        note.setReminderTime(calendar.getTimeInMillis());
+                        ReminderScheduler.scheduleReminder(this, note);
+                        Toast.makeText(this, "Đặt lịch thành công", Toast.LENGTH_SHORT).show();
+
+                    }, calendar.get(Calendar.HOUR_OF_DAY),
+                    calendar.get(Calendar.MINUTE), true
+            );
+            if (timerPickerDialog.getWindow() != null) {
+                timerPickerDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            }
+            timerPickerDialog.show();
+        }
+                , calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)).show();
     }
 
     private void saveNote() {
@@ -204,6 +298,10 @@ public class NoteEditorActivity extends AppCompatActivity {
         note.setAttachments(attachments.snapshot());
         repository.upsert(note);
 
+        if (note.getReminderTime()> System.currentTimeMillis()){
+            ReminderScheduler.scheduleReminder(this, note);
+        }
+
         Toast.makeText(this, R.string.toast_note_saved, Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK);
         finish();
@@ -214,6 +312,7 @@ public class NoteEditorActivity extends AppCompatActivity {
                 .setMessage(R.string.delete_note_confirm)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
                     if (!isNew) {
+                        ReminderScheduler.cancel(this, note);
                         repository.delete(session.getEmail(), note.getId());
                     }
                     Toast.makeText(this, R.string.toast_note_deleted, Toast.LENGTH_SHORT).show();

@@ -110,4 +110,14 @@
     <string name="auth_error_email_used">Email đã được sử dụng</string>
     <string name="auth_error_invalid_email">Email không hợp lệ</string>
     <string name="auth_error_short_password">Mật khẩu phải có ít nhất 6 ký tự</string>
+    <!-- Nhắc hẹn-->
+    <string name="reminder">Lời nhắc</string>
+    <string name="set_reminder">Đặt nhắc hẹn</string>
+    <string name="clear_reminder">Xóa nhắc hẹn</string>
+    <string name="reminder_set_toast">Đã đặt nhắc hẹn thành công</string>
+    <string name="reminder_cleared_toast">Đã xóa nhắc hẹn</string>
+    <string name="reminder_future_required">Vui lòng chọn thời gian nhắc hẹn</string>
+
+
+
 </resources>

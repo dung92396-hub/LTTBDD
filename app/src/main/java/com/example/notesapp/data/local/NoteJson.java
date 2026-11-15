@@ -56,6 +56,7 @@ final class NoteJson {
         note.setPinned(o.optBoolean("pinned"));
         note.setChecklist(o.optBoolean("checklist"));
         note.setColor(o.optString("color", "#FFFBF5"));
+        note.setReminderTime(o.optLong("reminderTime", 0));
         note.setAttachments(readAttachments(o.optJSONArray("attachments")));
         return note;
     }
@@ -93,6 +94,7 @@ final class NoteJson {
             o.put("pinned", note.isPinned());
             o.put("checklist", note.isChecklist());
             o.put("color", note.getColor());
+            o.put("reminderTime", note.getReminderTime());
             o.put("attachments", writeAttachments(note));
         } catch (JSONException ignored) {
             // Không xảy ra với các khóa cố định.

@@ -183,6 +183,12 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
 
         private String metaText(Note note, Context context) {
             String meta = dateFormat.format(new Date(note.getUpdatedAt()));
+            //nếu ghi chú có đặt nhắc hẹn, thì hiển thị trên danh sách ghi chú ngoài
+            if (note.getReminderTime() > System.currentTimeMillis()){
+                SimpleDateFormat reminderFormat = new SimpleDateFormat("HH: mm dd/MM", Locale.getDefault());
+                meta += " • \uD83D\uDD14 " + reminderFormat.format(new Date(note.getReminderTime()));
+            }
+
             int attachmentCount = note.getAttachments() == null ? 0 : note.getAttachments().size();
             return attachmentCount == 0
                     ? meta
@@ -193,4 +199,5 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
             return value == null ? "" : value;
         }
     }
+
 }

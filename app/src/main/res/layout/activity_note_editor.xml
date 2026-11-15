@@ -17,7 +17,8 @@
             android:layout_height="?attr/actionBarSize"
             app:navigationContentDescription="@string/cd_back"
             app:navigationIcon="@drawable/ic_arrow_back"
-            app:title="@string/note_new_title" />
+            app:title="@string/note_new_title"
+            />
     </com.google.android.material.appbar.AppBarLayout>
 
     <ScrollView
