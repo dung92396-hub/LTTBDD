@@ -15,7 +15,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.notesapp.R;
 import com.example.notesapp.data.AuthManager;
-import com.example.notesapp.data.UserStore;
 import com.example.notesapp.data.model.User;
 import com.example.notesapp.protocol.AuthProtocol;
 import com.example.notesapp.protocol.AuthResult;
@@ -39,6 +38,11 @@ public class LoginActivity extends AppCompatActivity {
     private EditText etEmail;
     private EditText etPassword;
     private CheckBox cbRemember;
+
+    private static final String PREFS_AUTOFILL = "login_autofill_prefs";
+    private static final String KEY_SAVED_EMAIL = "saved_email";
+    private static final String KEY_SAVED_PASS = "saved_pass";
+    private static final String KEY_IS_SAVED = "is_saved";
 
     private final ActivityResultLauncher<Intent> registerLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -77,9 +81,15 @@ public class LoginActivity extends AppCompatActivity {
         auth = AuthManager.get(this);
         session = auth.session();
 
+        // 1. Nếu có chọn "Ghi nhớ đăng nhập" và Firebase vẫn còn phiên -> vào thẳng màn hình ghi chú
         if (session.isRemembered()) {
             openNotes();
             return;
+        }
+
+        // 2. Nếu không chọn "Ghi nhớ đăng nhập" ở lần trước mà vẫn còn sót phiên -> dọn dẹp sạch
+        if (FirebaseAuth.getInstance().getCurrentUser() != null || session.isLoggedIn()) {
+            session.logout();
         }
 
         setContentView(R.layout.activity_login);
@@ -88,6 +98,7 @@ public class LoginActivity extends AppCompatActivity {
         setupGoogleSignIn();
         bindViews();
         bindActions();
+        loadAutofillCredentials();
     }
 
     private void setupGoogleSignIn() {
@@ -121,7 +132,6 @@ public class LoginActivity extends AppCompatActivity {
             Intent signInIntent = googleSignInClient.getSignInIntent();
             googleSignInLauncher.launch(signInIntent);
         });
-
     }
 
     private void showAuthError(AuthResult result) {
@@ -158,7 +168,9 @@ public class LoginActivity extends AppCompatActivity {
             User user = auth.users().findByEmail(email);
             if (user != null) {
                 session.saveSession(user, cbRemember.isChecked());
+
             }
+            saveAutofillCredentials(email, password, cbRemember.isChecked());
             Toast.makeText(this, R.string.toast_login_success, Toast.LENGTH_SHORT).show();
             openNotes();
         });
@@ -183,22 +195,31 @@ public class LoginActivity extends AppCompatActivity {
             openNotes();
         });
     }
-
-    private void fillDemoAccount() {
-        etEmail.setText(UserStore.DEMO_EMAIL);
-        etPassword.setText(UserStore.DEMO_PASSWORD);
-        etPassword.requestFocus();
-        Toast.makeText(this, R.string.toast_demo_filled, Toast.LENGTH_SHORT).show();
+    private void saveAutofillCredentials(String email, String password, boolean remember) {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_AUTOFILL, MODE_PRIVATE);
+        if (remember) {
+            prefs.edit()
+                    .putString(KEY_SAVED_EMAIL, email)
+                    .putString(KEY_SAVED_PASS, password)
+                    .putBoolean(KEY_IS_SAVED, true)
+                    .apply();
+        } else {
+            prefs.edit().clear().apply();
+        }
     }
 
+    private void loadAutofillCredentials() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_AUTOFILL, MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_IS_SAVED, false)) {
+            etEmail.setText(prefs.getString(KEY_SAVED_EMAIL, ""));
+            etPassword.setText(prefs.getString(KEY_SAVED_PASS, ""));
+            cbRemember.setChecked(true);
+        }
+    }
     private void openNotes() {
         Intent intent = new Intent(this, NoteListActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         finish();
-    }
-
-    private void demoFeature() {
-        Toast.makeText(this, R.string.toast_demo_feature, Toast.LENGTH_SHORT).show();
     }
 }

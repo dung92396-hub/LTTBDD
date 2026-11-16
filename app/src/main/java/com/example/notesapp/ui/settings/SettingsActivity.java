@@ -17,6 +17,8 @@ import com.example.notesapp.protocol.AuthProtocol;
 import com.example.notesapp.protocol.SessionProtocol;
 import com.example.notesapp.ui.auth.LoginActivity;
 import com.example.notesapp.util.ThemeManager;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.materialswitch.MaterialSwitch;
@@ -106,7 +108,14 @@ public class SettingsActivity extends AppCompatActivity {
 
         MaterialButton btnLogout = findViewById(R.id.btn_logout);
         btnLogout.setOnClickListener(v -> {
+            // 1. Xóa phiên cục bộ và đăng xuất FirebaseAuth (đã tích hợp trong session.logout())
             session.logout();
+
+            // 2. Đăng xuất Google Sign-In để lần sau hiện lại bảng chọn tài khoản Gmail
+            GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN).build();
+            GoogleSignIn.getClient(this, gso).signOut();
+
+            // 3. Chuyển về LoginActivity và xóa sạch lịch sử các màn hình trước đó
             Intent intent = new Intent(this, LoginActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             startActivity(intent);

@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.example.notesapp.data.model.User;
 import com.example.notesapp.protocol.SessionProtocol;
+import com.google.firebase.auth.FirebaseAuth;
 
 /**
  * Lưu phiên đăng nhập hiện tại (email + tên hiển thị + cờ ghi nhớ).
@@ -30,6 +31,9 @@ public class SessionManager implements SessionProtocol {
 
     @Override
     public void saveSession(User user, boolean rememberMe) {
+        if (user == null) {
+            return;
+        }
         prefs.edit()
                 .putString(KEY_EMAIL, user.getEmail())
                 .putString(KEY_NAME, user.getDisplayName())
@@ -39,12 +43,14 @@ public class SessionManager implements SessionProtocol {
 
     @Override
     public boolean isLoggedIn() {
-        return prefs.contains(KEY_EMAIL);
+        return prefs.contains(KEY_EMAIL)&& FirebaseAuth.getInstance().getCurrentUser() != null;
     }
 
     @Override
     public boolean isRemembered() {
-        return prefs.getBoolean(KEY_REMEMBER, false);
+        return prefs.getBoolean(KEY_REMEMBER, false)
+                && prefs.contains(KEY_EMAIL)
+                && FirebaseAuth.getInstance().getCurrentUser() != null;
     }
 
     @Override
@@ -59,6 +65,7 @@ public class SessionManager implements SessionProtocol {
 
     @Override
     public void logout() {
+        FirebaseAuth.getInstance().signOut();
         prefs.edit().clear().apply();
     }
 }
