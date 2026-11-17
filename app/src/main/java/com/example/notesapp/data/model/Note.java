@@ -18,6 +18,7 @@ public class Note implements Serializable {
     private String color = "#FFFFFF";
     private List<Attachment> attachments = new ArrayList<>();
     private long reminderTime=0;
+    private List<String> tags = new ArrayList<>();
 
     public Note() {
     }
@@ -41,6 +42,7 @@ public class Note implements Serializable {
         copy.color = color;
         copy.attachments = new ArrayList<>(attachments);
         copy.reminderTime = reminderTime;
+        copy.tags = new ArrayList<>(tags);
         return copy;
     }
 
@@ -130,7 +132,8 @@ public class Note implements Serializable {
 
     public long getReminderTime() {return reminderTime;}
     public void setReminderTime(long reminderTime) {this.reminderTime = reminderTime;}
-
+    public List<String> getTags() {return tags;}
+    public void setTags(List<String> tags) {this.tags = tags;}
 
 }
 

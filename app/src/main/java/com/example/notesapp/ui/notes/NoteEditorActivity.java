@@ -6,7 +6,9 @@ import android.app.TimePickerDialog;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.widget.EditText;
@@ -39,10 +41,17 @@ import com.google.android.material.timepicker.MaterialTimePicker;
 import com.google.android.material.timepicker.TimeFormat;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.Timer;
+import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.chip.Chip;
+import com.example.notesapp.util.AITag;
+import android.widget.EditText;
+
 
 /**
  * Trình soạn thảo ghi chú: tạo mới hoặc sửa ghi chú của người dùng đang đăng nhập.
@@ -69,7 +78,7 @@ public class NoteEditorActivity extends AppCompatActivity {
     private EditText etTitle;
     private EditText etContent;
     private AttachmentSection attachments;
-
+    private ChipGroup chipGroupTag;
     private final ActivityResultLauncher<String[]> filePicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
@@ -101,6 +110,8 @@ public class NoteEditorActivity extends AppCompatActivity {
         attachments.set(note.getAttachments());
         applyNoteColor();
 
+        setupAITagSuggestion();
+
         if (savedInstanceState != null) {
             restoreWorkingState(savedInstanceState);
         }
@@ -112,6 +123,7 @@ public class NoteEditorActivity extends AppCompatActivity {
             }
         });
     }
+
 
     /**
      * Nạp ghi chú theo id nhận được; tạo ghi chú trắng nếu không có id.
@@ -152,10 +164,12 @@ public class NoteEditorActivity extends AppCompatActivity {
         editorContainer = findViewById(R.id.editor_container);
         etTitle = findViewById(R.id.et_title);
         etContent = findViewById(R.id.et_content);
+        chipGroupTag = findViewById(R.id.chip_group_tag);
         attachments = new AttachmentSection(
                 this,
                 findViewById(R.id.ll_attachments),
                 findViewById(R.id.tv_no_attachments));
+
     }
 
     @Override
@@ -281,6 +295,99 @@ public class NoteEditorActivity extends AppCompatActivity {
                 , calendar.get(Calendar.YEAR),
                 calendar.get(Calendar.MONTH),
                 calendar.get(Calendar.DAY_OF_MONTH)).show();
+    }
+    private void setupAITagSuggestion() {
+        TextWatcher textWatcher = new TextWatcher() {
+
+            @Override
+            public void afterTextChanged(Editable s) { }
+
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateAITagSuggestion();
+            }
+        };
+        etTitle.addTextChangedListener(textWatcher);
+        etContent.addTextChangedListener(textWatcher);
+        updateAITagSuggestion();
+    }
+
+    private void updateAITagSuggestion() {
+        String title = etTitle.getText().toString();
+        String content = etContent.getText().toString();
+        List<String> suggestedTags = AITag.suggestTags(content, title);
+        List<String> allTags = new ArrayList<>(suggestedTags);
+
+        for (String customTag: note.getTags()) {
+            if (!allTags.contains(customTag)){
+                allTags.add(customTag);
+            }
+        }
+
+        chipGroupTag.removeAllViews();
+
+        Chip addChip = new Chip(this);
+        addChip.setText("+ Thêm tag");
+        addChip.setChipBackgroundColorResource(android.R.color.transparent);
+        addChip.setChipStrokeWidth(2f);
+        addChip.setOnClickListener(v -> showAddCustomTagDialog());
+        chipGroupTag.addView(addChip);
+
+        for (String tag: allTags) {
+            Chip chip = new Chip(this);
+            chip.setText("#" + tag);
+            chip.setCheckable(true);
+            chip.setChecked(note.getTags().contains(tag));
+
+            // nếu Tag là do người dùng tự thêm
+            if (!suggestedTags.contains(tag)){
+                chip.setCloseIconVisible(true);
+                chip.setOnCloseIconClickListener(v -> {
+                    note.getTags().remove(tag);
+                updateAITagSuggestion(); // vẽ lại danh sách tag
+                });
+            }
+
+            // sự kiện khi người dùng bấm chọn/ bỏ chọn tag
+            chip.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (isChecked){
+                    if (!note.getTags().contains(tag)){
+                        note.getTags().add(tag);
+                    }
+                } else {
+                    note.getTags().remove(tag);
+
+                }
+            });
+            chipGroupTag.addView(chip);
+        }
+    }
+
+    private void showAddCustomTagDialog() {
+        EditText input = new EditText(this);
+        input.setHint("Nhập tag mới");
+        new AlertDialog.Builder(this)
+                .setTitle("Tạo tag tùy chỉnh")
+                .setView(input)
+                .setPositiveButton("Thêm", (dialog, which) ->{
+                    String customTag = input.getText().toString().trim();
+                    if (customTag.startsWith("#")){
+                        customTag = customTag.substring(1).trim();
+                    }
+                    if (!customTag.isEmpty()){
+                        if (!note.getTags().contains(customTag)){
+                            note.getTags().add(customTag);
+                        }
+                        updateAITagSuggestion();
+                        Toast.makeText(this, "Tag đã được thêm: #" + customTag , Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+
     }
 
     private void saveNote() {
