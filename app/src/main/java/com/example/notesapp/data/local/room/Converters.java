@@ -33,6 +33,7 @@ public final class Converters {
                 o.put("name", attachment.getName());
                 o.put("mimeType", attachment.getMimeType());
                 o.put("size", attachment.getSize());
+                o.put("localPath", attachment.getLocalPath());
             } catch (JSONException ignored) {
                 // Không xảy ra với các khóa cố định.
             }
@@ -60,6 +61,7 @@ public final class Converters {
                 attachment.setName(o.optString("name"));
                 attachment.setMimeType(o.optString("mimeType"));
                 attachment.setSize(o.optLong("size"));
+                attachment.setLocalPath(o.optString("localPath"));
                 list.add(attachment);
             }
         } catch (JSONException ignored) {

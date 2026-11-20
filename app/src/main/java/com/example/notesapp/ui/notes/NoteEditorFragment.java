@@ -20,6 +20,7 @@ import androidx.fragment.app.Fragment;
 
 import com.example.notesapp.R;
 import com.example.notesapp.data.auth.AuthManager;
+import com.example.notesapp.data.local.AttachmentStorage;
 import com.example.notesapp.data.local.NoteRepository;
 import com.example.notesapp.data.model.Note;
 import com.example.notesapp.domain.auth.SessionProtocol;
@@ -197,7 +198,7 @@ public class NoteEditorFragment extends Fragment {
             return true;
         }
         if (id == R.id.action_attach) {
-            filePicker.launch(new String[]{"*/*"});
+            filePicker.launch(AttachmentStorage.PICKER_MIME_TYPES);
             return true;
         }
         if (id == R.id.action_checklist) {
@@ -242,6 +243,7 @@ public class NoteEditorFragment extends Fragment {
                 .setMessage(R.string.delete_note_confirm)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
                     if (!isNew) {
+                        AttachmentStorage.deleteAll(requireContext(), note.getAttachments());
                         repository.delete(session.getEmail(), note.getId());
                     }
                     Toast.makeText(requireContext(), R.string.toast_note_deleted,
@@ -325,5 +327,13 @@ public class NoteEditorFragment extends Fragment {
 
         applyNoteColor();
         updatePinMenu();
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (attachments != null) {
+            attachments.destroy();
+        }
+        super.onDestroyView();
     }
 }
