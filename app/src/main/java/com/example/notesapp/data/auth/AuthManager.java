@@ -23,6 +23,7 @@ public class AuthManager implements AuthProtocol {
 
     public static final String TWO_FACTOR_CODE = "123456";
     private static final int MIN_PASSWORD_LENGTH = 6;
+    private static final String SOCIAL_ACCOUNT_PASSWORD = "social-login";
 
     private static AuthManager instance;
 
@@ -61,6 +62,34 @@ public class AuthManager implements AuthProtocol {
         }
         if (!TextUtils.equals(user.getPassword(), password)) {
             return AuthResult.fail(R.string.auth_error_wrong_password);
+        }
+        if (user.isTwoFactorEnabled()) {
+            pendingUser = user;
+            pendingRememberMe = rememberMe;
+            return AuthResult.twoFactorRequired();
+        }
+        session.saveSession(user, rememberMe);
+        return AuthResult.ok();
+    }
+
+    @Override
+    public AuthResult loginWithProvider(String provider, String email, String displayName,
+                                        boolean rememberMe) {
+        if (!PROVIDER_GOOGLE.equals(provider) && !PROVIDER_FACEBOOK.equals(provider)) {
+            return AuthResult.fail(R.string.auth_error_provider_unsupported);
+        }
+        String normalizedEmail = email == null ? "" : email.trim();
+        if (!Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
+            return AuthResult.fail(R.string.auth_error_invalid_email);
+        }
+        User user = store.findByEmail(normalizedEmail);
+        if (user == null) {
+            String normalizedName = displayName == null ? "" : displayName.trim();
+            if (normalizedName.isEmpty()) {
+                normalizedName = normalizedEmail;
+            }
+            user = new User(normalizedEmail, normalizedName, SOCIAL_ACCOUNT_PASSWORD);
+            store.save(user);
         }
         if (user.isTwoFactorEnabled()) {
             pendingUser = user;

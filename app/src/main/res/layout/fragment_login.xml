@@ -133,12 +133,24 @@
                     android:layout_marginTop="10dp"
                     android:text="@string/login" />
 
+                <TextView
+                    android:id="@+id/tv_register"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:gravity="center"
+                    android:minHeight="48dp"
+                    android:text="@string/no_account"
+                    android:textColor="?attr/colorPrimary"
+                    android:textStyle="bold" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_demo_fill"
                     style="@style/Widget.NotesApp.Button.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="4dp"
                     android:text="@string/demo_fill" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
@@ -184,19 +196,5 @@
                 android:layout_weight="1"
                 android:text="@string/login_facebook" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/tv_register"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:gravity="center"
-            android:minHeight="48dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/no_account"
-            android:textColor="?attr/colorPrimary"
-            android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.fragment.app.Fragment;
 
 import com.example.notesapp.R;
@@ -23,6 +24,7 @@ import com.example.notesapp.domain.auth.AuthResult;
 import com.example.notesapp.domain.auth.SessionProtocol;
 import com.example.notesapp.ui.common.Navigation;
 import com.example.notesapp.ui.theme.ThemeManager;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 /**
  * Fragment đăng nhập, được host trong {@link AuthActivity}.
@@ -84,8 +86,18 @@ public class LoginFragment extends Fragment {
         btnDemo.setOnClickListener(v -> fillDemoAccount());
         tvForgot.setOnClickListener(v -> navigator().showForgotPassword());
         tvRegister.setOnClickListener(v -> navigator().showRegister());
-        btnGoogle.setOnClickListener(v -> demoFeature());
-        btnFacebook.setOnClickListener(v -> demoFeature());
+        btnGoogle.setOnClickListener(v -> confirmProviderLogin(
+                AuthProtocol.PROVIDER_GOOGLE,
+                getString(R.string.social_google_email),
+                getString(R.string.social_google_account_name),
+                R.string.social_google_title,
+                R.string.social_google_message));
+        btnFacebook.setOnClickListener(v -> confirmProviderLogin(
+                AuthProtocol.PROVIDER_FACEBOOK,
+                getString(R.string.social_facebook_email),
+                getString(R.string.social_facebook_account_name),
+                R.string.social_facebook_title,
+                R.string.social_facebook_message));
     }
 
     private void attemptLogin() {
@@ -119,8 +131,32 @@ public class LoginFragment extends Fragment {
         Toast.makeText(requireContext(), R.string.toast_demo_filled, Toast.LENGTH_SHORT).show();
     }
 
-    private void demoFeature() {
-        Toast.makeText(requireContext(), R.string.toast_demo_feature, Toast.LENGTH_SHORT).show();
+    private void confirmProviderLogin(String provider, String email, String displayName,
+                                      @StringRes int titleRes, @StringRes int messageRes) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(titleRes)
+                .setMessage(getString(messageRes, email))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.social_continue, (dialog, which) ->
+                        performProviderLogin(provider, email, displayName))
+                .show();
+    }
+
+    private void performProviderLogin(String provider, String email, String displayName) {
+        AuthResult result = auth.loginWithProvider(provider, email, displayName,
+                cbRemember.isChecked());
+        if (!result.success) {
+            Toast.makeText(requireContext(), result.messageRes, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (result.requiresTwoFactor) {
+            navigator().showTwoFactor();
+            return;
+        }
+
+        Toast.makeText(requireContext(), R.string.toast_login_success, Toast.LENGTH_SHORT).show();
+        Navigation.openNotes(requireActivity());
     }
 
     private AuthNavigator navigator() {

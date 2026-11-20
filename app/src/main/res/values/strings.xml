@@ -27,6 +27,15 @@
     <string name="social_login">Hoặc đăng nhập với</string>
     <string name="login_google">Google</string>
     <string name="login_facebook">Facebook</string>
+    <string name="social_continue">Tiếp tục</string>
+    <string name="social_google_title">Đăng nhập bằng Google</string>
+    <string name="social_google_message">Ứng dụng sẽ đăng nhập bằng tài khoản Google mô phỏng:\n%1$s</string>
+    <string name="social_google_account_name">Người dùng Google</string>
+    <string name="social_google_email">google.user@gmail.com</string>
+    <string name="social_facebook_title">Đăng nhập bằng Facebook</string>
+    <string name="social_facebook_message">Ứng dụng sẽ đăng nhập bằng tài khoản Facebook mô phỏng:\n%1$s</string>
+    <string name="social_facebook_account_name">Người dùng Facebook</string>
+    <string name="social_facebook_email">facebook.user@facebook.com</string>
     <string name="demo_account_hint">Tài khoản demo: demo@notes.app • 123456</string>
     <string name="demo_fill">Dùng tài khoản demo</string>
     <string name="toast_demo_filled">Đã điền tài khoản demo, nhấn Đăng nhập</string>
@@ -112,4 +121,5 @@
     <string name="auth_error_email_used">Email đã được sử dụng</string>
     <string name="auth_error_invalid_email">Email không hợp lệ</string>
     <string name="auth_error_short_password">Mật khẩu phải có ít nhất 6 ký tự</string>
+    <string name="auth_error_provider_unsupported">Nhà cung cấp đăng nhập không được hỗ trợ</string>
 </resources>
