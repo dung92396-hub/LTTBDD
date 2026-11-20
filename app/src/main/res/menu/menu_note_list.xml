@@ -10,4 +10,8 @@
         android:id="@+id/action_sort_title"
         android:title="@string/menu_sort_title"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_logout"
+        android:title="@string/logout"
+        app:showAsAction="never" />
 </menu>

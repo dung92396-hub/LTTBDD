@@ -47,7 +47,7 @@ NoteEditorActivity ──> NoteEditorFragment ──> NoteProtocol
 
 | Interface | Trách nhiệm |
 | --- | --- |
-| `AuthProtocol` | Đăng ký, đăng nhập, xác thực 2FA, quên mật khẩu, đổi 2FA, truy cập phiên và danh bạ tài khoản. |
+| `AuthProtocol` | Đăng ký, đăng nhập (mật khẩu hoặc Google/Facebook mô phỏng), xác thực 2FA, quên mật khẩu, đổi 2FA, truy cập phiên và danh bạ tài khoản. |
 | `SessionProtocol` | Lưu/đọc phiên hiện tại: email, tên hiển thị, cờ ghi nhớ, đăng xuất. |
 | `UserDirectory` | Tìm, kiểm tra tồn tại và lưu tài khoản. |
 | `NoteProtocol` | Đọc/tìm/thêm/sửa/xóa ghi chú, luôn lọc theo `ownerEmail`. |
@@ -67,10 +67,13 @@ thật (REST/JWT/Firebase) mà không phải sửa UI.
    - Hợp lệ → `AuthManager` tự gọi `SessionProtocol.saveSession(user, rememberMe)`.
 3. **2FA** (`TwoFactorFragment`) → `AuthProtocol.verifyTwoFactor("123456")`;
    thành công thì `AuthManager` lưu phiên với cờ ghi nhớ đã giữ tạm.
-4. **Phiên** → `SessionProtocol.getEmail()` là khóa liên kết tài khoản với ghi chú.
-5. **Ghi chú** (`NoteListFragment`/`NoteEditorFragment`) → `NoteProtocol` với
+4. **Đăng nhập mạng xã hội** (`LoginFragment`) → `AuthProtocol.loginWithProvider(provider, email, displayName, rememberMe)`.
+   - `provider` là `AuthProtocol.PROVIDER_GOOGLE` hoặc `PROVIDER_FACEBOOK`.
+   - Tài khoản mô phỏng được tạo tự động ở lần đầu và dùng chung phiên/ghi chú như đăng nhập thường.
+5. **Phiên** → `SessionProtocol.getEmail()` là khóa liên kết tài khoản với ghi chú.
+6. **Ghi chú** (`NoteListFragment`/`NoteEditorFragment`) → `NoteProtocol` với
    `ownerEmail = session.getEmail()`.
-6. **Đăng xuất** → `SessionProtocol.logout()` và quay về `AuthActivity`.
+7. **Đăng xuất** → `SessionProtocol.logout()` và quay về `AuthActivity`.
 
 ## 5. Tài khoản demo
 

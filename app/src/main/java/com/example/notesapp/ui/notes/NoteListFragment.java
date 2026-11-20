@@ -24,6 +24,7 @@ import com.example.notesapp.data.local.NoteRepository;
 import com.example.notesapp.data.model.Note;
 import com.example.notesapp.domain.auth.SessionProtocol;
 import com.example.notesapp.domain.note.NoteProtocol;
+import com.example.notesapp.ui.common.Navigation;
 import com.example.notesapp.ui.notes.widget.NoteAdapter;
 import com.example.notesapp.ui.theme.ThemeManager;
 import com.example.notesapp.ui.theme.WindowChrome;
@@ -59,6 +60,10 @@ public class NoteListFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
 
         session = AuthManager.get(requireContext()).session();
+        if (!session.isLoggedIn()) {
+            Navigation.goToLogin(requireActivity());
+            return;
+        }
         repository = NoteRepository.get(requireContext());
 
         setupToolbar(view);
@@ -120,6 +125,7 @@ public class NoteListFragment extends Fragment {
     private void reload() {
         String email = session.getEmail();
         if (email == null) {
+            Navigation.goToLogin(requireActivity());
             return;
         }
         String query = etSearch.getText().toString();
@@ -164,6 +170,11 @@ public class NoteListFragment extends Fragment {
         if (id == R.id.action_sort_title) {
             sort = NoteProtocol.Sort.TITLE;
             reload();
+            return true;
+        }
+        if (id == R.id.action_logout) {
+            session.logout();
+            Navigation.goToLogin(requireActivity());
             return true;
         }
         return false;

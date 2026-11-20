@@ -6,7 +6,13 @@ package com.example.notesapp.domain.auth;
  */
 public interface AuthProtocol {
 
+    String PROVIDER_GOOGLE = "google";
+    String PROVIDER_FACEBOOK = "facebook";
+
     AuthResult login(String email, String password, boolean rememberMe);
+
+    AuthResult loginWithProvider(String provider, String email, String displayName,
+                                 boolean rememberMe);
 
     AuthResult verifyTwoFactor(String code);
 
