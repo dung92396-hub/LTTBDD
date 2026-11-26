@@ -5,7 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-public class AITag {
+public class Tag {
     private static final Map<String, List<String>> Category_keywords = new HashMap<>();
 
     static {

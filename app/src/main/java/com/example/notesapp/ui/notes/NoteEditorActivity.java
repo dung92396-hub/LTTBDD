@@ -4,6 +4,12 @@ import android.Manifest;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
@@ -27,7 +33,6 @@ import com.example.notesapp.data.local.NoteRepository;
 import com.example.notesapp.data.model.Note;
 import com.example.notesapp.domain.auth.SessionProtocol;
 import com.example.notesapp.domain.note.NoteProtocol;
-import com.example.notesapp.receiver.ReminderReceiver;
 import com.example.notesapp.receiver.ReminderScheduler;
 import com.example.notesapp.ui.common.Navigation;
 import com.example.notesapp.ui.notes.widget.AttachmentSection;
@@ -37,20 +42,25 @@ import com.example.notesapp.ui.theme.ThemeManager;
 import com.example.notesapp.ui.theme.WindowChrome;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.timepicker.MaterialTimePicker;
-import com.google.android.material.timepicker.TimeFormat;
 
+import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.Timer;
+
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.chip.Chip;
-import com.example.notesapp.util.AITag;
-import android.widget.EditText;
+import com.example.notesapp.util.Tag;
+
+import android.net.Uri;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 
 /**
@@ -79,6 +89,117 @@ public class NoteEditorActivity extends AppCompatActivity {
     private EditText etContent;
     private AttachmentSection attachments;
     private ChipGroup chipGroupTag;
+    private final ActivityResultLauncher<String> imagePicker = registerForActivityResult(
+            new ActivityResultContracts.GetContent(),
+    uri -> {
+                if (uri != null){
+                    scanTextFromImage(uri);
+                }
+    });
+
+    private void scanTextFromImage(Uri uri) {
+        try {
+            // Tối ưu ảnh trước khi đưa vào AI
+            Bitmap optimizedBitmap = optimizeBitmapForOCR(uri);
+            InputImage inputImage = (optimizedBitmap != null)
+                    ? InputImage.fromBitmap(optimizedBitmap, 0)
+                    : InputImage.fromFilePath(this, uri);
+
+            TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            Toast.makeText(this, "AI đang tối ưu ảnh & quét chữ...", Toast.LENGTH_SHORT).show();
+
+            recognizer.process(inputImage)
+                    .addOnSuccessListener(text -> {
+                        StringBuilder formattedText = new StringBuilder();
+                        for (Text.TextBlock block : text.getTextBlocks()) {
+                            for (Text.Line line : block.getLines()) {
+                                formattedText.append(line.getText()).append("\n");
+                            }
+                            formattedText.append("\n");
+                        }
+
+                        // Lọc và làm sạch văn bản sau khi quét
+                        String scannedText = cleanScannedText(formattedText.toString());
+
+                        if (!scannedText.isEmpty()) {
+                            String currentContent = etContent.getText().toString();
+                            if (!currentContent.isEmpty()) {
+                                currentContent += "\n\n";
+                            }
+                            etContent.setText(currentContent + scannedText);
+                            Toast.makeText(this, "Đã quét & tối ưu chữ thành công!", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(this, "Không tìm thấy văn bản nào", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .addOnFailureListener(e -> {
+                        Toast.makeText(this, "Lỗi khi quét ảnh: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    });
+
+        } catch (Exception e) {
+            Toast.makeText(this, "Không thể đọc tệp ảnh", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String cleanScannedText(String rawText) {
+        if (rawText == null) return "";
+
+        return rawText
+                // Xóa các dòng rác trống dư thừa
+                .replaceAll("(?m)^[ \t]*\r?\n", "")
+                // Sửa lỗi dính khoảng trắng thừa trước dấu câu
+                .replaceAll(" +([.,!?:;])", "$1")
+                // Chuẩn hóa khoảng trắng
+                .replaceAll("[ \t]+", " ")
+                .trim();
+    }
+
+    /**
+     * Hàm tăng độ tương phản (Contrast) và chuyển ảnh về màu Đen-Trắng chuẩn giúp AI quét chữ rõ nét 100%
+     */
+    private Bitmap optimizeBitmapForOCR(Uri uri) {
+        try {
+            InputStream input = getContentResolver().openInputStream(uri);
+            Bitmap original = BitmapFactory.decodeStream(input);
+            if (original == null) return null;
+
+            // 1. Phóng to ảnh nếu kích thước quá nhỏ (dưới 1000px)
+            int width = original.getWidth();
+            int height = original.getHeight();
+            if (width < 1000) {
+                float scale = 1000f / width;
+                width = 1000;
+                height = (int) (height * scale);
+                original = Bitmap.createScaledBitmap(original, width, height, true);
+            }
+
+            // 2. Chuyển ảnh về Đen - Trắng (Grayscale) để làm nổi bật nét chữ khỏi phông nền
+            Bitmap grayBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(grayBitmap);
+            Paint paint = new Paint();
+
+            ColorMatrix colorMatrix = new ColorMatrix();
+            colorMatrix.setSaturation(0); // Bỏ màu sắc, chuyển về đen trắng
+
+            // Tăng độ tương phản (Contrast) lên 1.3 lần
+            float contrast = 1.3f;
+            float[] contrastMatrix = new float[] {
+                    contrast, 0, 0, 0, 0,
+                    0, contrast, 0, 0, 0,
+                    0, 0, contrast, 0, 0,
+                    0, 0, 0, 1, 0
+            };
+            colorMatrix.postConcat(new ColorMatrix(contrastMatrix));
+
+            paint.setColorFilter(new ColorMatrixColorFilter(colorMatrix));
+            canvas.drawBitmap(original, 0, 0, paint);
+
+            return grayBitmap;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private final ActivityResultLauncher<String[]> filePicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
@@ -110,7 +231,7 @@ public class NoteEditorActivity extends AppCompatActivity {
         attachments.set(note.getAttachments());
         applyNoteColor();
 
-        setupAITagSuggestion();
+        setupTagSuggestion();
 
         if (savedInstanceState != null) {
             restoreWorkingState(savedInstanceState);
@@ -174,6 +295,7 @@ public class NoteEditorActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+
         getMenuInflater().inflate(R.menu.menu_note_editor, menu);
         MenuItem save = menu.findItem(R.id.action_save);
         if (save != null && save.getActionView() != null) {
@@ -219,12 +341,18 @@ public class NoteEditorActivity extends AppCompatActivity {
             checkPermissionAndShowReminderDialog();
             return true;
         }
+        if (id == R.id.action_scan_text){
+            imagePicker.launch("image/*");
+            return true;
+        }
         return super.onOptionsItemSelected(item);
     }
 
+
+
     private void checkPermissionAndShowReminderDialog() {
         if (Build.VERSION.SDK_INT>= Build.VERSION_CODES.TIRAMISU){
-            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED){
                requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS},
                        101);
@@ -296,7 +424,7 @@ public class NoteEditorActivity extends AppCompatActivity {
                 calendar.get(Calendar.MONTH),
                 calendar.get(Calendar.DAY_OF_MONTH)).show();
     }
-    private void setupAITagSuggestion() {
+    private void setupTagSuggestion() {
         TextWatcher textWatcher = new TextWatcher() {
 
             @Override
@@ -318,7 +446,8 @@ public class NoteEditorActivity extends AppCompatActivity {
     private void updateAITagSuggestion() {
         String title = etTitle.getText().toString();
         String content = etContent.getText().toString();
-        List<String> suggestedTags = AITag.suggestTags(content, title);
+        List<String> suggestedTags = Tag.suggestTags(content, title);
+        if (suggestedTags == null) suggestedTags = new ArrayList<>();
         List<String> allTags = new ArrayList<>(suggestedTags);
 
         for (String customTag: note.getTags()) {
@@ -329,6 +458,7 @@ public class NoteEditorActivity extends AppCompatActivity {
 
         chipGroupTag.removeAllViews();
 
+        //nút thêm tag thủ công
         Chip addChip = new Chip(this);
         addChip.setText("+ Thêm tag");
         addChip.setChipBackgroundColorResource(android.R.color.transparent);
