@@ -9,8 +9,10 @@ import com.example.notesapp.protocol.AuthProtocol;
 import com.example.notesapp.protocol.AuthResult;
 import com.example.notesapp.protocol.SessionProtocol;
 import com.example.notesapp.protocol.UserDirectory;
+import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.UserInfo;
 import com.google.firebase.auth.UserProfileChangeRequest;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.GoogleAuthProvider;
@@ -55,10 +57,7 @@ public class AuthManager implements AuthProtocol {
         firebaseAuth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) {
-                        String msg = task.getException() != null
-                                ? task.getException().getLocalizedMessage()
-                                : "Đăng nhập thất bại";
-                        callback.onResult(AuthResult.fail(msg));
+                        callback.onResult(AuthResult.fail("Email hoặc mật khẩu không chính xác"));
                         return;
                     }
 
@@ -92,10 +91,7 @@ public class AuthManager implements AuthProtocol {
         firebaseAuth.signInWithCredential(credential)
                 .addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) {
-                        String msg = task.getException() != null
-                                ? task.getException().getLocalizedMessage()
-                                : "Đăng nhập Google thất bại";
-                        callback.onResult(AuthResult.fail(msg));
+                        callback.onResult(AuthResult.fail("Email hoặc mật khẩu không chính xác"));
                         return;
                     }
 
@@ -192,7 +188,95 @@ public class AuthManager implements AuthProtocol {
                     }
                 });
     }
+    @Override
+    public void updateDisplayName(String newDisplayName, AuthCallback callback) {
+        String normalizedName = newDisplayName == null ? "" : newDisplayName.trim();
+        if (normalizedName.isEmpty()) {
+            callback.onResult(AuthResult.fail(R.string.error_empty_display_name));
+            return;
+        }
 
+        FirebaseUser fbUser = firebaseAuth.getCurrentUser();
+        String currentEmail = session.getEmail();
+        if (fbUser == null || currentEmail == null) {
+            callback.onResult(AuthResult.fail(R.string.auth_error_session_expired));
+            return;
+        }
+
+        UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
+                .setDisplayName(normalizedName)
+                .build();
+
+        fbUser.updateProfile(profileUpdates).addOnCompleteListener(task -> {
+            if (!task.isSuccessful()) {
+                String msg = task.getException() != null
+                        ? task.getException().getLocalizedMessage()
+                        : "Không thể cập nhật tên hiển thị";
+                callback.onResult(AuthResult.fail(msg));
+                return;
+            }
+
+            User localUser = store.findByEmail(currentEmail);
+            if (localUser == null) {
+                localUser = new User(currentEmail, normalizedName, "");
+            } else {
+                localUser.setDisplayName(normalizedName);
+            }
+            store.save(localUser);
+            session.saveSession(localUser, session.isRemembered());
+            callback.onResult(AuthResult.ok());
+        });
+    }
+
+    @Override
+    public void changePassword(String currentPassword, String newPassword, AuthCallback callback) {
+        if (currentPassword == null || currentPassword.isEmpty()
+                || newPassword == null || newPassword.isEmpty()) {
+            callback.onResult(AuthResult.fail(R.string.toast_fill_all));
+            return;
+        }
+        if (newPassword.length() < MIN_PASSWORD_LENGTH) {
+            callback.onResult(AuthResult.fail(R.string.auth_error_short_password));
+            return;
+        }
+
+        FirebaseUser fbUser = firebaseAuth.getCurrentUser();
+        if (fbUser == null || fbUser.getEmail() == null) {
+            callback.onResult(AuthResult.fail(R.string.auth_error_session_expired));
+            return;
+        }
+
+        boolean hasPasswordProvider = false;
+        for (UserInfo info : fbUser.getProviderData()) {
+            if (EmailAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
+                hasPasswordProvider = true;
+                break;
+            }
+        }
+        if (!hasPasswordProvider) {
+            callback.onResult(AuthResult.fail(R.string.error_password_change_unsupported));
+            return;
+        }
+
+        AuthCredential credential = EmailAuthProvider.getCredential(fbUser.getEmail(), currentPassword);
+        fbUser.reauthenticate(credential).addOnCompleteListener(reauthTask -> {
+            if (!reauthTask.isSuccessful()) {
+                callback.onResult(AuthResult.fail(R.string.error_wrong_current_password));
+                return;
+            }
+
+            fbUser.updatePassword(newPassword).addOnCompleteListener(updateTask -> {
+                if (updateTask.isSuccessful()) {
+                    callback.onResult(AuthResult.ok());
+                } else {
+                    String msg = updateTask.getException() != null
+                            ? updateTask.getException().getLocalizedMessage()
+                            : "Không thể đổi mật khẩu";
+                    callback.onResult(AuthResult.fail(msg));
+                }
+            });
+        });
+    }
     @Override
     public void clearPending() {
         pendingUser = null;

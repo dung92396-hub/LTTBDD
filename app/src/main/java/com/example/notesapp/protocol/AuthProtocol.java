@@ -1,9 +1,5 @@
 package com.example.notesapp.protocol;
 
-/**
- * Giao thức xác thực liên kết các màn hình:
- * Đăng ký → Đăng nhập → (2FA) → Phiên → Danh sách ghi chú.
- */
 public interface AuthProtocol {
     interface AuthCallback {
         void onResult(AuthResult result);
@@ -17,6 +13,10 @@ public interface AuthProtocol {
     void register(String displayName, String email, String password, AuthCallback callback);
 
     void requestPasswordReset(String email, AuthCallback callback);
+
+    void updateDisplayName(String newDisplayName, AuthCallback callback);
+
+    void changePassword(String currentPassword, String newPassword, AuthCallback callback);
 
     void clearPending();
 
