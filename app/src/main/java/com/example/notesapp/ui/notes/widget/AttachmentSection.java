@@ -10,12 +10,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.local.AttachmentFactory;
+import com.example.notesapp.data.local.AttachmentStorage;
 import com.example.notesapp.data.model.Attachment;
 import com.example.notesapp.util.FileUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Quản lý vùng đính kèm trong trình soạn thảo ghi chú:
@@ -27,6 +29,7 @@ public class AttachmentSection {
     private final LinearLayout listContainer;
     private final TextView emptyHint;
     private final List<Attachment> workingList = new ArrayList<>();
+    private final ExecutorService importExecutor = Executors.newSingleThreadExecutor();
 
     private int textColor;
 
@@ -67,11 +70,41 @@ public class AttachmentSection {
     }
 
     /**
-     * Thêm tệp người dùng vừa chọn từ trình chọn tệp.
+     * Sao chép tệp người dùng vừa chọn vào kho riêng rồi thêm vào danh sách.
+     * Việc sao chép chạy ở luồng nền nên kết quả được đưa lại qua {@code listContainer.post}.
      */
     public void add(Uri uri) {
-        workingList.add(AttachmentFactory.fromUri(context, uri));
-        render();
+        importExecutor.execute(() -> {
+            try {
+                Attachment attachment = AttachmentStorage.importFrom(context, uri);
+                listContainer.post(() -> {
+                    workingList.add(attachment);
+                    render();
+                });
+            } catch (AttachmentStorage.ImportException e) {
+                listContainer.post(() -> Toast.makeText(context, messageOf(e),
+                        Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    /**
+     * Dừng các tác vụ sao chép khi trình soạn thảo bị hủy.
+     */
+    public void destroy() {
+        importExecutor.shutdownNow();
+    }
+
+    private String messageOf(AttachmentStorage.ImportException error) {
+        switch (error.getReason()) {
+            case UNSUPPORTED:
+                return context.getString(R.string.attachment_import_unsupported);
+            case TOO_LARGE:
+                return context.getString(R.string.attachment_import_too_large,
+                        FileUtils.formatSize(context, AttachmentStorage.MAX_SIZE_BYTES));
+            default:
+                return context.getString(R.string.attachment_import_failed);
+        }
     }
 
     /**
@@ -109,8 +142,13 @@ public class AttachmentSection {
     }
 
     private void open(Attachment attachment) {
+        Uri contentUri = AttachmentStorage.uriOf(context, attachment);
+        if (contentUri == null) {
+            Toast.makeText(context, R.string.attachment_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
         Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(Uri.parse(attachment.getUri()), attachment.getMimeType());
+        intent.setDataAndType(contentUri, AttachmentStorage.openMime(attachment));
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             context.startActivity(intent);
