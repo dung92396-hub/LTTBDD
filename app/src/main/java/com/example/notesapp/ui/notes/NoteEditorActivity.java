@@ -1,9 +1,14 @@
 package com.example.notesapp.ui.notes;
 
+import android.Manifest;
+import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.Menu;
@@ -27,6 +32,7 @@ import com.example.notesapp.data.model.Attachment;
 import com.example.notesapp.data.model.Note;
 import com.example.notesapp.protocol.NoteProtocol;
 import com.example.notesapp.protocol.SessionProtocol;
+import com.example.notesapp.receiver.ReminderScheduler;
 import com.example.notesapp.ui.auth.LoginActivity;
 import com.example.notesapp.util.FileUtils;
 import com.example.notesapp.util.NotePalette;
@@ -34,14 +40,19 @@ import com.example.notesapp.util.ThemeManager;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public class NoteEditorActivity extends AppCompatActivity {
 
     public static final String EXTRA_NOTE_ID = "extra_note_id";
 
     private static final String[] NOTE_COLORS = NotePalette.COLORS;
+    private static final String STATE_REMINDER_TIME = "state_reminder_time";
 
     private NoteProtocol repository;
     private SessionProtocol session;
@@ -51,6 +62,7 @@ public class NoteEditorActivity extends AppCompatActivity {
     private int backgroundColor = Color.WHITE;
     private String originalColor;
     private boolean originalPinned;
+    private long originalReminderTime;
 
     private MaterialToolbar toolbar;
     private MaterialCardView editorContainer;
@@ -66,6 +78,16 @@ public class NoteEditorActivity extends AppCompatActivity {
             uri -> {
                 if (uri != null) {
                     addAttachment(uri);
+                }
+            });
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) {
+                    showReminderPicker();
+                } else {
+                    Toast.makeText(this, "Cần quyền thông báo để nhận nhắc hẹn",
+                            Toast.LENGTH_SHORT).show();
                 }
             });
 
@@ -98,6 +120,7 @@ public class NoteEditorActivity extends AppCompatActivity {
         colorIndex = indexOfColor(note.getColor());
         originalColor = note.getColor();
         originalPinned = note.isPinned();
+        originalReminderTime = note.getReminderTime();
 
         setContentView(R.layout.activity_note_editor);
 
@@ -117,6 +140,10 @@ public class NoteEditorActivity extends AppCompatActivity {
         etContent.setText(note.getContent());
 
         applyNoteColor();
+
+        if (savedInstanceState != null) {
+            restoreWorkingState(savedInstanceState);
+        }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -161,11 +188,69 @@ public class NoteEditorActivity extends AppCompatActivity {
             cycleColor();
             return true;
         }
+        if (id == R.id.action_reminder) {
+            checkPermissionAndShowReminderDialog();
+            return true;
+        }
         if (id == R.id.action_delete) {
             confirmDelete();
             return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    private void checkPermissionAndShowReminderDialog() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+
+        if (note.getReminderTime() > System.currentTimeMillis()) {
+            SimpleDateFormat format = new SimpleDateFormat("HH:mm - dd/MM/yyyy", Locale.getDefault());
+            String timeText = format.format(new Date(note.getReminderTime()));
+            new AlertDialog.Builder(this)
+                    .setTitle("Quản lý nhắc hẹn")
+                    .setMessage("Ghi chú đã có lịch hẹn lúc:\n" + timeText)
+                    .setPositiveButton("Đổi thời gian", (dialog, which) -> showReminderPicker())
+                    .setNegativeButton(R.string.clear_reminder, (dialog, which) -> cancelReminder())
+                    .setNeutralButton("Đóng", null)
+                    .show();
+        } else {
+            showReminderPicker();
+        }
+    }
+
+    private void cancelReminder() {
+        ReminderScheduler.cancel(this, note);
+        note.setReminderTime(0);
+        Toast.makeText(this, R.string.reminder_cleared_toast, Toast.LENGTH_SHORT).show();
+    }
+
+    private void showReminderPicker() {
+        Calendar calendar = Calendar.getInstance();
+        if (note.getReminderTime() > System.currentTimeMillis()) {
+            calendar.setTimeInMillis(note.getReminderTime());
+        }
+        new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
+            calendar.set(Calendar.YEAR, year);
+            calendar.set(Calendar.MONTH, month);
+            calendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+            new TimePickerDialog(this, (timeView, hourOfDay, minute) -> {
+                calendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
+                calendar.set(Calendar.MINUTE, minute);
+                calendar.set(Calendar.SECOND, 0);
+                if (calendar.getTimeInMillis() <= System.currentTimeMillis()) {
+                    Toast.makeText(this, R.string.reminder_future_required,
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                note.setReminderTime(calendar.getTimeInMillis());
+                Toast.makeText(this, R.string.reminder_set_toast, Toast.LENGTH_SHORT).show();
+            }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true).show();
+        }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)).show();
     }
 
     private void saveNote() {
@@ -182,6 +267,12 @@ public class NoteEditorActivity extends AppCompatActivity {
         note.setAttachments(new ArrayList<>(workingAttachments));
         repository.upsert(note);
 
+        if (note.getReminderTime() > System.currentTimeMillis()) {
+            ReminderScheduler.scheduleReminder(this, note);
+        } else {
+            ReminderScheduler.cancel(this, note);
+        }
+
         Toast.makeText(this, R.string.toast_note_saved, Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK);
         finish();
@@ -192,6 +283,7 @@ public class NoteEditorActivity extends AppCompatActivity {
                 .setMessage(R.string.delete_note_confirm)
                 .setPositiveButton(R.string.delete, (dialog, which) -> {
                     if (!isNew) {
+                        ReminderScheduler.cancel(this, note);
                         repository.delete(note.getId());
                     }
                     Toast.makeText(this, R.string.toast_note_deleted, Toast.LENGTH_SHORT).show();
@@ -220,7 +312,8 @@ public class NoteEditorActivity extends AppCompatActivity {
                 || !content.equals(note.getContent())
                 || workingAttachments.size() != note.getAttachments().size()
                 || !note.getColor().equals(originalColor)
-                || note.isPinned() != originalPinned;
+                || note.isPinned() != originalPinned
+                || note.getReminderTime() != originalReminderTime;
     }
 
     private void cycleColor() {
@@ -292,6 +385,19 @@ public class NoteEditorActivity extends AppCompatActivity {
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, R.string.toast_demo_feature, Toast.LENGTH_SHORT).show();
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (note == null) {
+            return;
+        }
+        outState.putLong(STATE_REMINDER_TIME, note.getReminderTime());
+    }
+
+    private void restoreWorkingState(Bundle state) {
+        note.setReminderTime(state.getLong(STATE_REMINDER_TIME, note.getReminderTime()));
     }
 
     private int withAlpha(int color, float alpha) {

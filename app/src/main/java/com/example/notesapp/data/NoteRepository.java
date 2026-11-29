@@ -151,6 +151,7 @@ public class NoteRepository implements NoteProtocol {
         note.setPinned(o.optBoolean("pinned"));
         note.setChecklist(o.optBoolean("checklist"));
         note.setColor(o.optString("color", "#FFFBF5"));
+        note.setReminderTime(o.optLong("reminderTime", 0));
 
         JSONArray attachments = o.optJSONArray("attachments");
         List<Attachment> list = new ArrayList<>();
@@ -184,6 +185,7 @@ public class NoteRepository implements NoteProtocol {
                 o.put("pinned", note.isPinned());
                 o.put("checklist", note.isChecklist());
                 o.put("color", note.getColor());
+                o.put("reminderTime", note.getReminderTime());
 
                 JSONArray attachments = new JSONArray();
                 if (note.getAttachments() != null) {

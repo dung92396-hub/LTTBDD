@@ -99,6 +99,12 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
             tvPreview.setText(content.isEmpty() ? context.getString(R.string.note_content_hint) : content);
 
             String meta = dateFormat.format(new Date(note.getUpdatedAt()));
+            if (note.getReminderTime() > System.currentTimeMillis()) {
+                SimpleDateFormat reminderFormat =
+                        new SimpleDateFormat("HH:mm dd/MM", Locale.getDefault());
+                meta += " • \uD83D\uDD14 "
+                        + reminderFormat.format(new Date(note.getReminderTime()));
+            }
             int attachmentCount = note.getAttachments() == null ? 0 : note.getAttachments().size();
             if (attachmentCount > 0) {
                 meta = meta + " • " + attachmentCount + " " + context.getString(R.string.attachments);
