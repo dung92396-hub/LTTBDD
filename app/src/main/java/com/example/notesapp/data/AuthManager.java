@@ -145,10 +145,7 @@ public class AuthManager implements AuthProtocol {
         firebaseAuth.createUserWithEmailAndPassword(normalizedEmail, password)
                 .addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) {
-                        String msg = task.getException() != null
-                                ? task.getException().getLocalizedMessage()
-                                : "Đăng ký thất bại";
-                        callback.onResult(AuthResult.fail(msg));
+                        callback.onResult(AuthResult.fail("Email đã được đăng ký"));
                         return;
                     }
 

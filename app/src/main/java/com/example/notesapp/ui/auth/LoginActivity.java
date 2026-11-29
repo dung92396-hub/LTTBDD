@@ -82,7 +82,7 @@ public class LoginActivity extends AppCompatActivity {
         session = auth.session();
 
         // 1. Nếu có chọn "Ghi nhớ đăng nhập" và Firebase vẫn còn phiên -> vào thẳng màn hình ghi chú
-        if (session.isRemembered()) {
+        if (session.isLoggedIn()) {
             openNotes();
             return;
         }
