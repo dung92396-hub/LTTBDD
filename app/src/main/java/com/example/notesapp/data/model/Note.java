@@ -1,20 +1,12 @@
 package com.example.notesapp.data.model;
 
-import androidx.annotation.NonNull;
-import androidx.room.Entity;
-import androidx.room.Index;
-import androidx.room.PrimaryKey;
-
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-@Entity(tableName = "notes", indices = @Index("ownerEmail"))
 public class Note implements Serializable {
 
-    @PrimaryKey
-    @NonNull
     private String id = UUID.randomUUID().toString();
     private String ownerEmail;
     private String title = "";

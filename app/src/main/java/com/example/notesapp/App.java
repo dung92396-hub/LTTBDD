@@ -2,7 +2,7 @@ package com.example.notesapp;
 
 import android.app.Application;
 
-import com.example.notesapp.ui.theme.ThemeManager;
+import com.example.notesapp.util.ThemeManager;
 
 public class App extends Application {
 

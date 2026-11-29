@@ -1,24 +1,15 @@
 package com.example.notesapp.data.model;
 
 import java.io.Serializable;
-import java.util.Locale;
 import java.util.UUID;
 
 public class Attachment implements Serializable {
-
-    public static final String MIME_PDF = "application/pdf";
-    public static final String MIME_DOC = "application/msword";
-    public static final String MIME_DOCX =
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-    public enum Kind { IMAGE, PDF, WORD, OTHER }
 
     private String id = UUID.randomUUID().toString();
     private String uri;
     private String name;
     private String mimeType;
     private long size;
-    private String localPath;
 
     public Attachment() {
     }
@@ -68,41 +59,5 @@ public class Attachment implements Serializable {
 
     public void setSize(long size) {
         this.size = size;
-    }
-
-    public String getLocalPath() {
-        return localPath;
-    }
-
-    public void setLocalPath(String localPath) {
-        this.localPath = localPath;
-    }
-
-    public Kind getKind() {
-        return kindOf(mimeType, name);
-    }
-
-    /**
-     * Phân loại tệp theo MIME, dùng tên tệp làm phương án dự phòng.
-     */
-    public static Kind kindOf(String mime, String name) {
-        String type = mime == null ? "" : mime.toLowerCase(Locale.ROOT);
-        if (type.startsWith("image/")) {
-            return Kind.IMAGE;
-        }
-        if (MIME_PDF.equals(type)) {
-            return Kind.PDF;
-        }
-        if (MIME_DOC.equals(type) || MIME_DOCX.equals(type)) {
-            return Kind.WORD;
-        }
-        String fileName = name == null ? "" : name.toLowerCase(Locale.ROOT);
-        if (fileName.endsWith(".pdf")) {
-            return Kind.PDF;
-        }
-        if (fileName.endsWith(".doc") || fileName.endsWith(".docx")) {
-            return Kind.WORD;
-        }
-        return Kind.OTHER;
     }
 }
