@@ -76,6 +76,10 @@
     <string name="attachments">Tập đính kèm</string>
     <string name="no_attachments">Chưa có tập đính kèm</string>
     <string name="attachment_default">Tập</string>
+    <string name="attachment_import_unsupported">Chỉ hỗ trợ ảnh, PDF và Word</string>
+    <string name="attachment_import_too_large">Tệp quá lớn (tối đa %1$s)</string>
+    <string name="attachment_import_failed">Không thể đính kèm tệp</string>
+    <string name="attachment_missing">Tệp đính kèm không còn tồn tại</string>
 
     <!-- Cài đặt -->
     <string name="settings_title">Cài đặt</string>

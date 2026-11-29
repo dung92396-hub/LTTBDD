@@ -77,6 +77,7 @@ final class NoteJson {
             attachment.setName(a.optString("name"));
             attachment.setMimeType(a.optString("mimeType"));
             attachment.setSize(a.optLong("size"));
+            attachment.setLocalPath(a.optString("localPath"));
             list.add(attachment);
         }
         return list;
@@ -114,6 +115,7 @@ final class NoteJson {
             a.put("name", attachment.getName());
             a.put("mimeType", attachment.getMimeType());
             a.put("size", attachment.getSize());
+            a.put("localPath", attachment.getLocalPath());
             attachments.put(a);
         }
         return attachments;
