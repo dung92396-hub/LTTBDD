@@ -102,12 +102,22 @@ public class AuthManager implements AuthProtocol {
                     }
 
                     String email = fbUser.getEmail();
-                    String name = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
+                    String googleName = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
 
                     // Đồng bộ thông tin xuống UserStore cục bộ
                     User localUser = store.findByEmail(email);
-                    if (localUser == null) {
-                        localUser = new User(email, name, "");
+                    if (localUser != null && localUser.getDisplayName() != null && !localUser.getDisplayName().trim().isEmpty()) {
+                        // ĐÃ CÓ TÊN CŨ: Giữ nguyên tên đã đặt, không dùng tên Google ghi đè.
+                        // Đồng thời cập nhật ngược lại tên cũ lên Firebase để tránh bị Google ghi đè trên server.
+                        if (!localUser.getDisplayName().equals(fbUser.getDisplayName())) {
+                            UserProfileChangeRequest syncName = new UserProfileChangeRequest.Builder()
+                                    .setDisplayName(localUser.getDisplayName())
+                                    .build();
+                            fbUser.updateProfile(syncName);
+                        }
+                    } else {
+                        // TÀI KHOẢN MỚI HOÀN TOÀN: Lấy tên từ Google
+                        localUser = new User(email, googleName, "");
                         store.save(localUser);
                     }
 
