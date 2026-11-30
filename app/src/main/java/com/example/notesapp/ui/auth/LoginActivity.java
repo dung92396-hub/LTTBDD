@@ -157,13 +157,6 @@ public class LoginActivity extends AppCompatActivity {
                 return;
             }
 
-            if (result.requiresTwoFactor) {
-                Intent intent = new Intent(this, TwoFactorActivity.class);
-                intent.putExtra(TwoFactorActivity.EXTRA_EMAIL, email);
-                intent.putExtra(TwoFactorActivity.EXTRA_REMEMBER, cbRemember.isChecked());
-                startActivity(intent);
-                return;
-            }
 
             User user = auth.users().findByEmail(email);
             if (user != null) {
