@@ -63,6 +63,11 @@ import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
+import com.example.notesapp.util.GeminiService;
+import com.example.notesapp.util.GeminiService.ActionItemCallback;
+import com.example.notesapp.util.GeminiService.ImproveCallback;
+import com.example.notesapp.util.GeminiService.KeyPointCallback;
+import com.example.notesapp.util.GeminiService.SummarizeCallback;
 
 public class NoteEditorActivity extends AppCompatActivity {
 
@@ -80,6 +85,7 @@ public class NoteEditorActivity extends AppCompatActivity {
     private String originalColor;
     private boolean originalPinned;
     private long originalReminderTime;
+    private GeminiService geminiService;
 
     private MaterialToolbar toolbar;
     private MaterialCardView editorContainer;
@@ -229,6 +235,7 @@ public class NoteEditorActivity extends AppCompatActivity {
             return;
         }
         repository = NoteRepository.get(this);
+        geminiService = new GeminiService(this);
 
         String noteId = getIntent().getStringExtra(EXTRA_NOTE_ID);
         if (noteId != null) {
@@ -330,6 +337,80 @@ public class NoteEditorActivity extends AppCompatActivity {
         }
         if (id == R.id.action_scan_text){
             imagePicker.launch("image/*");
+            return true;
+        }
+        if (id == R.id.action_ai_summarize) {
+            String content = etContent.getText().toString().trim();
+            if (content.isEmpty()) {
+                Toast.makeText(this, "Không có nội dung để tóm tắt", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            geminiService.summarizeNote(content, new SummarizeCallback() {
+                @Override
+                public void onSummary(String summary) {
+                    etContent.setText(summary);
+                    Toast.makeText(NoteEditorActivity.this, "Đã tóm tắt ghi chú", Toast.LENGTH_SHORT).show();
+                }
+            });
+            return true;
+        }
+        if (id == R.id.action_ai_extract) {
+            String content = etContent.getText().toString().trim();
+            if (content.isEmpty()) {
+                Toast.makeText(this, "Không có nội dung để trích xuất", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            geminiService.extractActionItems(content, new ActionItemCallback() {
+                @Override
+                public void onResult(List<String> actionItems) {
+                    StringBuilder sb = new StringBuilder();
+                    for (String item : actionItems) {
+                        sb.append("- ").append(item).append("\n");
+                    }
+                    if (sb.length() > 0) {
+                        etContent.setText(sb.toString());
+                    } else {
+                        Toast.makeText(NoteEditorActivity.this, "Không tìm thấy công việc nào", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+            return true;
+        }
+        if (id == R.id.action_ai_keypoints) {
+            String content = etContent.getText().toString().trim();
+            if (content.isEmpty()) {
+                Toast.makeText(this, "Không có nội dung để trích xuất điểm chính", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            geminiService.extractKeyPoints(content, new KeyPointCallback() {
+                @Override
+                public void onKeyPoints(List<String> keyPoints) {
+                    StringBuilder sb = new StringBuilder();
+                    for (String point : keyPoints) {
+                        sb.append("- ").append(point).append("\n");
+                    }
+                    if (sb.length() > 0) {
+                        etContent.setText(sb.toString());
+                    } else {
+                        Toast.makeText(NoteEditorActivity.this, "Không tìm thấy điểm chính", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+            return true;
+        }
+        if (id == R.id.action_ai_improve) {
+            String content = etContent.getText().toString().trim();
+            if (content.isEmpty()) {
+                Toast.makeText(this, "Không có nội dung để cải thiện", Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            geminiService.improveText(content, new ImproveCallback() {
+                @Override
+                public void onImproved(String improvedText) {
+                    etContent.setText(improvedText);
+                    Toast.makeText(NoteEditorActivity.this, "Đã cải thiện văn bản", Toast.LENGTH_SHORT).show();
+                }
+            });
             return true;
         }
         return super.onOptionsItemSelected(item);
