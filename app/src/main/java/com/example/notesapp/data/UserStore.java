@@ -15,19 +15,13 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Lưu tài khoản cục bộ bằng SharedPreferences + JSON (phục vụ demo).
- * Tài khoản demo luôn sẵn sàng để đăng nhập ngay sau khi cài ứng dụng.
+ * Lưu thông tin hồ sơ tài khoản cục bộ bằng SharedPreferences + JSON
+ * để đồng bộ tên hiển thị và cài đặt bảo mật với Firebase Authentication.
  */
 public class UserStore implements UserDirectory {
 
     private static final String PREFS = "users_store";
     private static final String KEY_USERS = "users";
-    private static final String KEY_SEED_VERSION = "seed_version";
-    private static final int SEED_VERSION = 2;
-
-    public static final String DEMO_EMAIL = "demo@notes.app";
-    public static final String DEMO_PASSWORD = "123456";
-    public static final String DEMO_NAME = "Người dùng Demo";
 
     private final SharedPreferences prefs;
     private final Map<String, User> users = new LinkedHashMap<>();
@@ -35,32 +29,6 @@ public class UserStore implements UserDirectory {
     public UserStore(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         load();
-        migrateDemoAccount();
-        if (!users.containsKey(key(DEMO_EMAIL))) {
-            seedDemoUser();
-        }
-    }
-
-    private void seedDemoUser() {
-        User demo = new User(DEMO_EMAIL, DEMO_NAME, DEMO_PASSWORD);
-        demo.setTwoFactorEnabled(false);
-        save(demo);
-    }
-
-    /**
-     * Bản cũ bật 2FA mặc định khiến tài khoản demo không đăng nhập được ngay.
-     * Tắt 2FA cho demo một lần duy nhất khi nâng cấp dữ liệu.
-     */
-    private void migrateDemoAccount() {
-        if (prefs.getInt(KEY_SEED_VERSION, 1) >= SEED_VERSION) {
-            return;
-        }
-        User demo = users.get(key(DEMO_EMAIL));
-        if (demo != null) {
-            demo.setTwoFactorEnabled(false);
-            save(demo);
-        }
-        prefs.edit().putInt(KEY_SEED_VERSION, SEED_VERSION).apply();
     }
 
     @Override
@@ -78,6 +46,9 @@ public class UserStore implements UserDirectory {
 
     @Override
     public void save(User user) {
+        if (user == null || user.getEmail() == null) {
+            return;
+        }
         users.put(key(user.getEmail()), user);
         persist();
     }
@@ -105,7 +76,7 @@ public class UserStore implements UserDirectory {
                 }
             }
         } catch (JSONException ignored) {
-            // Dữ liệu hỏng -> bỏ qua, tài khoản demo sẽ được tạo lại.
+            // Dữ liệu hỏng -> bỏ qua.
         }
     }
 
