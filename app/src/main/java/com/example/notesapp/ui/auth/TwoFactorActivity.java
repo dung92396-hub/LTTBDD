@@ -40,7 +40,7 @@ public class TwoFactorActivity extends AppCompatActivity {
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         ThemeManager.applyAccent(this, toolbar);
         toolbar.setNavigationOnClickListener(v -> {
-            auth.clearPending();
+
             finish();
         });
 
@@ -57,11 +57,6 @@ public class TwoFactorActivity extends AppCompatActivity {
             return;
         }
 
-        AuthResult result = auth.verifyTwoFactor(code);
-        if (!result.success) {
-            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
-            return;
-        }
 
         if (remember && email != null) {
             User user = auth.users().findByEmail(email);

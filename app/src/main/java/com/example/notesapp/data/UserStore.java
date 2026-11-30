@@ -70,7 +70,6 @@ public class UserStore implements UserDirectory {
                 user.setEmail(o.optString("email"));
                 user.setDisplayName(o.optString("displayName"));
                 user.setPassword(o.optString("password"));
-                user.setTwoFactorEnabled(o.optBoolean("twoFactorEnabled"));
                 if (user.getEmail() != null && !user.getEmail().isEmpty()) {
                     users.put(key(user.getEmail()), user);
                 }
@@ -88,7 +87,6 @@ public class UserStore implements UserDirectory {
                 o.put("email", user.getEmail());
                 o.put("displayName", user.getDisplayName());
                 o.put("password", user.getPassword());
-                o.put("twoFactorEnabled", user.isTwoFactorEnabled());
             } catch (JSONException ignored) {
                 // Không xảy ra với các khóa cố định.
             }

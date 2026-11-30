@@ -37,7 +37,7 @@ public class NoteRepository implements NoteProtocol {
     private NoteRepository(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if (!load()) {
-            seedDemoNotes();
+
             persist();
         }
     }
@@ -47,24 +47,6 @@ public class NoteRepository implements NoteProtocol {
             instance = new NoteRepository(context.getApplicationContext());
         }
         return instance;
-    }
-
-    private void seedDemoNotes() {
-        Note welcome = new Note(UserStore.DEMO_EMAIL, "Chào mừng đến Sổ Tay Nâu",
-                "Đây là ghi chú mẫu.\n\n"
-                        + "• Nhấn + để tạo ghi chú mới\n"
-                        + "• Nhấn biểu tượng đính kèm để thêm tập\n"
-                        + "• Vào Cài đặt để đổi giao diện");
-        welcome.setPinned(true);
-        welcome.setColor("#FFFBF5");
-        notes.put(welcome.getId(), welcome);
-
-        Note ideas = new Note(UserStore.DEMO_EMAIL, "Ý tưởng",
-                "1. Đồng bộ đám mây\n"
-                        + "2. Nhắc nhở theo thời gian\n"
-                        + "3. Chia sẻ ghi chú");
-        ideas.setColor("#F7E9C9");
-        notes.put(ideas.getId(), ideas);
     }
 
     @Override

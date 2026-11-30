@@ -9,25 +9,23 @@ import com.example.notesapp.protocol.AuthProtocol;
 import com.example.notesapp.protocol.AuthResult;
 import com.example.notesapp.protocol.SessionProtocol;
 import com.example.notesapp.protocol.UserDirectory;
+import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.EmailAuthProvider;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.GoogleAuthProvider;
 import com.google.firebase.auth.UserInfo;
 import com.google.firebase.auth.UserProfileChangeRequest;
-import com.google.firebase.auth.AuthCredential;
-import com.google.firebase.auth.GoogleAuthProvider;
 
 public class AuthManager implements AuthProtocol {
 
-    public static final String TWO_FACTOR_CODE = "123456";
-    private static final int MIN_PASSWORD_LENGTH = 6;
+    public static final int MIN_PASSWORD_LENGTH = 6;
 
     private static AuthManager instance;
 
     private final FirebaseAuth firebaseAuth;
     private final UserStore store;
     private final SessionManager session;
-    private User pendingUser;
 
     private AuthManager(Context context) {
         firebaseAuth = FirebaseAuth.getInstance();
@@ -67,31 +65,25 @@ public class AuthManager implements AuthProtocol {
                         return;
                     }
 
-                    // Đồng bộ hoặc lấy thông tin user từ store cục bộ (để giữ trạng thái 2FA)
                     User localUser = store.findByEmail(email);
                     if (localUser == null) {
                         String name = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
-                        localUser = new User(email, name, ""); // Không lưu mật khẩu plain text
+                        localUser = new User(email, name, "");
                         store.save(localUser);
-                    }
-
-                    if (localUser.isTwoFactorEnabled()) {
-                        pendingUser = localUser;
-                        callback.onResult(AuthResult.twoFactorRequired());
-                        return;
                     }
 
                     session.saveSession(localUser);
                     callback.onResult(AuthResult.ok());
                 });
     }
+
     @Override
     public void loginWithGoogle(String idToken, AuthCallback callback) {
         AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
         firebaseAuth.signInWithCredential(credential)
                 .addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) {
-                        callback.onResult(AuthResult.fail("Email hoặc mật khẩu không chính xác"));
+                        callback.onResult(AuthResult.fail("Đăng nhập Google thất bại"));
                         return;
                     }
 
@@ -104,11 +96,8 @@ public class AuthManager implements AuthProtocol {
                     String email = fbUser.getEmail();
                     String googleName = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
 
-                    // Đồng bộ thông tin xuống UserStore cục bộ
                     User localUser = store.findByEmail(email);
                     if (localUser != null && localUser.getDisplayName() != null && !localUser.getDisplayName().trim().isEmpty()) {
-                        // ĐÃ CÓ TÊN CŨ: Giữ nguyên tên đã đặt, không dùng tên Google ghi đè.
-                        // Đồng thời cập nhật ngược lại tên cũ lên Firebase để tránh bị Google ghi đè trên server.
                         if (!localUser.getDisplayName().equals(fbUser.getDisplayName())) {
                             UserProfileChangeRequest syncName = new UserProfileChangeRequest.Builder()
                                     .setDisplayName(localUser.getDisplayName())
@@ -116,7 +105,6 @@ public class AuthManager implements AuthProtocol {
                             fbUser.updateProfile(syncName);
                         }
                     } else {
-                        // TÀI KHOẢN MỚI HOÀN TOÀN: Lấy tên từ Google
                         localUser = new User(email, googleName, "");
                         store.save(localUser);
                     }
@@ -124,18 +112,6 @@ public class AuthManager implements AuthProtocol {
                     session.saveSession(localUser);
                     callback.onResult(AuthResult.ok());
                 });
-    }
-    @Override
-    public AuthResult verifyTwoFactor(String code) {
-        if (pendingUser == null) {
-            return AuthResult.fail(R.string.auth_error_session_expired);
-        }
-        if (!TWO_FACTOR_CODE.equals(code)) {
-            return AuthResult.fail(R.string.auth_error_invalid_code);
-        }
-        session.saveSession(pendingUser);
-        pendingUser = null;
-        return AuthResult.ok();
     }
 
     @Override
@@ -161,7 +137,6 @@ public class AuthManager implements AuthProtocol {
 
                     FirebaseUser fbUser = firebaseAuth.getCurrentUser();
                     if (fbUser != null) {
-                        // Cập nhật Display Name lên Firebase Profile
                         UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
                                 .setDisplayName(normalizedName)
                                 .build();
@@ -180,7 +155,6 @@ public class AuthManager implements AuthProtocol {
                 });
     }
 
-
     @Override
     public void requestPasswordReset(String email, AuthCallback callback) {
         firebaseAuth.sendPasswordResetEmail(email)
@@ -195,6 +169,7 @@ public class AuthManager implements AuthProtocol {
                     }
                 });
     }
+
     @Override
     public void updateDisplayName(String newDisplayName, AuthCallback callback) {
         String normalizedName = newDisplayName == null ? "" : newDisplayName.trim();
@@ -283,10 +258,5 @@ public class AuthManager implements AuthProtocol {
                 }
             });
         });
-    }
-    @Override
-    public void clearPending() {
-        pendingUser = null;
-        firebaseAuth.signOut();
     }
 }
