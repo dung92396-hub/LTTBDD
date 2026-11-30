@@ -26,11 +26,13 @@ public class AuthManager implements AuthProtocol {
     private final FirebaseAuth firebaseAuth;
     private final UserStore store;
     private final SessionManager session;
+    private final FirestoreUserRepository userRepo;
 
     private AuthManager(Context context) {
         firebaseAuth = FirebaseAuth.getInstance();
         store = new UserStore(context);
         session = new SessionManager(context);
+        userRepo = new FirestoreUserRepository(store);
     }
 
     public static synchronized AuthManager get(Context context) {
@@ -65,15 +67,12 @@ public class AuthManager implements AuthProtocol {
                         return;
                     }
 
-                    User localUser = store.findByEmail(email);
-                    if (localUser == null) {
-                        String name = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
-                        localUser = new User(email, name, "");
-                        store.save(localUser);
-                    }
-
-                    session.saveSession(localUser);
-                    callback.onResult(AuthResult.ok());
+                    String fallbackName = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
+                    userRepo.syncUserOnAuth(fbUser.getUid(), email, fallbackName, "password", (syncedUser, error) -> {
+                        User finalUser = syncedUser != null ? syncedUser : new User(fbUser.getUid(), email, fallbackName, "password");
+                        session.saveSession(finalUser);
+                        callback.onResult(AuthResult.ok());
+                    });
                 });
     }
 
@@ -96,21 +95,20 @@ public class AuthManager implements AuthProtocol {
                     String email = fbUser.getEmail();
                     String googleName = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
 
-                    User localUser = store.findByEmail(email);
-                    if (localUser != null && localUser.getDisplayName() != null && !localUser.getDisplayName().trim().isEmpty()) {
-                        if (!localUser.getDisplayName().equals(fbUser.getDisplayName())) {
+                    userRepo.syncUserOnAuth(fbUser.getUid(), email, googleName, "google.com", (syncedUser, error) -> {
+                        User finalUser = syncedUser != null ? syncedUser : new User(fbUser.getUid(), email, googleName, "google.com");
+
+                        // Đồng bộ ngược lại Firebase Profile nếu tên trên Firestore khác với tên Google
+                        if (finalUser.getDisplayName() != null && !finalUser.getDisplayName().equals(fbUser.getDisplayName())) {
                             UserProfileChangeRequest syncName = new UserProfileChangeRequest.Builder()
-                                    .setDisplayName(localUser.getDisplayName())
+                                    .setDisplayName(finalUser.getDisplayName())
                                     .build();
                             fbUser.updateProfile(syncName);
                         }
-                    } else {
-                        localUser = new User(email, googleName, "");
-                        store.save(localUser);
-                    }
 
-                    session.saveSession(localUser);
-                    callback.onResult(AuthResult.ok());
+                        session.saveSession(finalUser);
+                        callback.onResult(AuthResult.ok());
+                    });
                 });
     }
 
@@ -141,10 +139,10 @@ public class AuthManager implements AuthProtocol {
                                 .setDisplayName(normalizedName)
                                 .build();
                         fbUser.updateProfile(profileUpdates).addOnCompleteListener(updateTask -> {
-                            User user = new User(normalizedEmail, normalizedName, "");
-                            store.save(user);
-                            firebaseAuth.signOut();
-                            callback.onResult(AuthResult.ok());
+                            userRepo.syncUserOnAuth(fbUser.getUid(), normalizedEmail, normalizedName, "password", (user, error) -> {
+                                firebaseAuth.signOut();
+                                callback.onResult(AuthResult.ok());
+                            });
                         });
                     } else {
                         User user = new User(normalizedEmail, normalizedName, "");
@@ -198,15 +196,12 @@ public class AuthManager implements AuthProtocol {
                 return;
             }
 
-            User localUser = store.findByEmail(currentEmail);
-            if (localUser == null) {
-                localUser = new User(currentEmail, normalizedName, "");
-            } else {
-                localUser.setDisplayName(normalizedName);
-            }
-            store.save(localUser);
-            session.saveSession(localUser, session.isRemembered());
-            callback.onResult(AuthResult.ok());
+            userRepo.updateDisplayName(fbUser.getUid(), currentEmail, normalizedName, (updatedUser, error) -> {
+                if (updatedUser != null) {
+                    session.saveSession(updatedUser, session.isRemembered());
+                }
+                callback.onResult(AuthResult.ok());
+            });
         });
     }
 
