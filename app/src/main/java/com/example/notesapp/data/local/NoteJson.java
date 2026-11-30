@@ -58,7 +58,28 @@ final class NoteJson {
         note.setColor(o.optString("color", "#FFFBF5"));
         note.setReminderTime(o.optLong("reminderTime", 0));
         note.setAttachments(readAttachments(o.optJSONArray("attachments")));
+        note.setTags(readTags(o.optJSONArray("tags")));
         return note;
+    }
+    private static List<String> readTags(JSONArray array) {
+        List<String> list = new ArrayList<>();
+        if (array == null) {
+            return list;
+        }
+        for (int i = 0; i < array.length(); i++){
+            list.add(array.optString(i));
+        }
+        return list;
+    }
+    private static JSONArray writeTags(List<String> tags){
+        JSONArray array = new JSONArray();
+        if (tags == null){
+            return array;
+        }
+        for (String tag : tags){
+            array.put(tag);
+        }
+        return array;
     }
 
     private static List<Attachment> readAttachments(JSONArray array) {
@@ -97,6 +118,8 @@ final class NoteJson {
             o.put("color", note.getColor());
             o.put("reminderTime", note.getReminderTime());
             o.put("attachments", writeAttachments(note));
+            o.put("tags", writeTags(note.getTags()));
+
         } catch (JSONException ignored) {
             // Không xảy ra với các khóa cố định.
         }

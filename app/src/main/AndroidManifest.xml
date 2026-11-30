@@ -55,6 +55,7 @@
 
         <receiver android:name=".receiver.ReminderReceiver"
             android:exported="false" />
+
     </application>
 
 </manifest>

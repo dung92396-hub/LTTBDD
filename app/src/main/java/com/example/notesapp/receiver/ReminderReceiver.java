@@ -27,16 +27,22 @@ public class ReminderReceiver extends BroadcastReceiver {
                   CHANEL_ID, CHANEL_NAME, NotificationManager.IMPORTANCE_HIGH
           );
           channel.setDescription("Thông báo nhắc hẹn cho ghi chú");
+          channel.enableVibration(true);
+          channel.enableLights(true);
+
           if (notificationManager != null){
               notificationManager.createNotificationChannel(channel);
           }
       }
+
       // tạo và đẩy thông báo cho push notification
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANEL_ID)
                 .setSmallIcon(R.drawable.ic_note)
                 .setContentTitle(title == null || title.isEmpty() ? "Nhắc hẹn ghi chú" : title)
                 .setContentText(content == null ? "" : content)
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true);
       // hiển thị trên màn hình
       if (notificationManager != null){

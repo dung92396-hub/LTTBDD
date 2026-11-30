@@ -20,6 +20,7 @@ public class ReminderScheduler {
         intent.putExtra("title", note.getTitle());
         intent.putExtra("content", note.getContent());
         intent.putExtra("noteIdHash", note.getId().hashCode());
+        intent.putExtra("noteIDHash", note.getId().hashCode());
 
         PendingIntent pendingIntent = PendingIntent.getBroadcast(
                 context,

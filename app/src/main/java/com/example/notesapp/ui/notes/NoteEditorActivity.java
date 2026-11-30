@@ -6,11 +6,19 @@ import android.app.TimePickerDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -40,12 +48,21 @@ import com.example.notesapp.util.ThemeManager;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.card.MaterialCardView;
 
+import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import com.example.notesapp.util.Tag;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 
 public class NoteEditorActivity extends AppCompatActivity {
 
@@ -72,6 +89,117 @@ public class NoteEditorActivity extends AppCompatActivity {
     private TextView tvNoAttachments;
 
     private final List<Attachment> workingAttachments = new ArrayList<>();
+    private ChipGroup chipGroupTag;
+    private final ActivityResultLauncher<String> imagePicker = registerForActivityResult(
+            new ActivityResultContracts.GetContent(),
+    uri -> {
+                if (uri != null){
+                    scanTextFromImage(uri);
+                }
+    });
+
+    private void scanTextFromImage(Uri uri) {
+        try {
+            // Tối ưu ảnh trước khi đưa vào AI
+            Bitmap optimizedBitmap = optimizeBitmapForOCR(uri);
+            InputImage inputImage = (optimizedBitmap != null)
+                    ? InputImage.fromBitmap(optimizedBitmap, 0)
+                    : InputImage.fromFilePath(this, uri);
+
+            TextRecognizer recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS);
+            Toast.makeText(this, "AI đang tối ưu ảnh & quét chữ...", Toast.LENGTH_SHORT).show();
+
+            recognizer.process(inputImage)
+                    .addOnSuccessListener(text -> {
+                        StringBuilder formattedText = new StringBuilder();
+                        for (Text.TextBlock block : text.getTextBlocks()) {
+                            for (Text.Line line : block.getLines()) {
+                                formattedText.append(line.getText()).append("\n");
+                            }
+                            formattedText.append("\n");
+                        }
+
+                        // Lọc và làm sạch văn bản sau khi quét
+                        String scannedText = cleanScannedText(formattedText.toString());
+
+                        if (!scannedText.isEmpty()) {
+                            String currentContent = etContent.getText().toString();
+                            if (!currentContent.isEmpty()) {
+                                currentContent += "\n\n";
+                            }
+                            etContent.setText(currentContent + scannedText);
+                            Toast.makeText(this, "Đã quét & tối ưu chữ thành công!", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(this, "Không tìm thấy văn bản nào", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .addOnFailureListener(e -> {
+                        Toast.makeText(this, "Lỗi khi quét ảnh: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    });
+
+        } catch (Exception e) {
+            Toast.makeText(this, "Không thể đọc tệp ảnh", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private String cleanScannedText(String rawText) {
+        if (rawText == null) return "";
+
+        return rawText
+                // Xóa các dòng rác trống dư thừa
+                .replaceAll("(?m)^[ \t]*\r?\n", "")
+                // Sửa lỗi dính khoảng trắng thừa trước dấu câu
+                .replaceAll(" +([.,!?:;])", "$1")
+                // Chuẩn hóa khoảng trắng
+                .replaceAll("[ \t]+", " ")
+                .trim();
+    }
+
+    /**
+     * Hàm tăng độ tương phản (Contrast) và chuyển ảnh về màu Đen-Trắng chuẩn giúp AI quét chữ rõ nét 100%
+     */
+    private Bitmap optimizeBitmapForOCR(Uri uri) {
+        try {
+            InputStream input = getContentResolver().openInputStream(uri);
+            Bitmap original = BitmapFactory.decodeStream(input);
+            if (original == null) return null;
+
+            // 1. Phóng to ảnh nếu kích thước quá nhỏ (dưới 1000px)
+            int width = original.getWidth();
+            int height = original.getHeight();
+            if (width < 1000) {
+                float scale = 1000f / width;
+                width = 1000;
+                height = (int) (height * scale);
+                original = Bitmap.createScaledBitmap(original, width, height, true);
+            }
+
+            // 2. Chuyển ảnh về Đen - Trắng (Grayscale) để làm nổi bật nét chữ khỏi phông nền
+            Bitmap grayBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(grayBitmap);
+            Paint paint = new Paint();
+
+            ColorMatrix colorMatrix = new ColorMatrix();
+            colorMatrix.setSaturation(0); // Bỏ màu sắc, chuyển về đen trắng
+
+            // Tăng độ tương phản (Contrast) lên 1.3 lần
+            float contrast = 1.3f;
+            float[] contrastMatrix = new float[] {
+                    contrast, 0, 0, 0, 0,
+                    0, contrast, 0, 0, 0,
+                    0, 0, contrast, 0, 0,
+                    0, 0, 0, 1, 0
+            };
+            colorMatrix.postConcat(new ColorMatrix(contrastMatrix));
+
+            paint.setColorFilter(new ColorMatrixColorFilter(colorMatrix));
+            canvas.drawBitmap(original, 0, 0, paint);
+
+            return grayBitmap;
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     private final ActivityResultLauncher<String[]> filePicker = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
@@ -133,6 +261,7 @@ public class NoteEditorActivity extends AppCompatActivity {
         editorContainer = findViewById(R.id.editor_container);
         etTitle = findViewById(R.id.et_title);
         etContent = findViewById(R.id.et_content);
+        chipGroupTag = findViewById(R.id.chip_group_tag);
         llAttachments = findViewById(R.id.ll_attachments);
         tvNoAttachments = findViewById(R.id.tv_no_attachments);
 
@@ -140,6 +269,8 @@ public class NoteEditorActivity extends AppCompatActivity {
         etContent.setText(note.getContent());
 
         applyNoteColor();
+
+        setupTagSuggestion();
 
         if (savedInstanceState != null) {
             restoreWorkingState(savedInstanceState);
@@ -155,6 +286,7 @@ public class NoteEditorActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+
         getMenuInflater().inflate(R.menu.menu_note_editor, menu);
         MenuItem pin = menu.findItem(R.id.action_pin);
         if (pin != null) {
@@ -196,8 +328,14 @@ public class NoteEditorActivity extends AppCompatActivity {
             confirmDelete();
             return true;
         }
+        if (id == R.id.action_scan_text){
+            imagePicker.launch("image/*");
+            return true;
+        }
         return super.onOptionsItemSelected(item);
     }
+
+
 
     private void checkPermissionAndShowReminderDialog() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -251,6 +389,101 @@ public class NoteEditorActivity extends AppCompatActivity {
             }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true).show();
         }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH),
                 calendar.get(Calendar.DAY_OF_MONTH)).show();
+    }
+    private void setupTagSuggestion() {
+        TextWatcher textWatcher = new TextWatcher() {
+
+            @Override
+            public void afterTextChanged(Editable s) { }
+
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateAITagSuggestion();
+            }
+        };
+        etTitle.addTextChangedListener(textWatcher);
+        etContent.addTextChangedListener(textWatcher);
+        updateAITagSuggestion();
+    }
+
+    private void updateAITagSuggestion() {
+        String title = etTitle.getText().toString();
+        String content = etContent.getText().toString();
+        List<String> suggestedTags = Tag.suggestTags(content, title);
+        if (suggestedTags == null) suggestedTags = new ArrayList<>();
+        List<String> allTags = new ArrayList<>(suggestedTags);
+
+        for (String customTag: note.getTags()) {
+            if (!allTags.contains(customTag)){
+                allTags.add(customTag);
+            }
+        }
+
+        chipGroupTag.removeAllViews();
+
+        //nút thêm tag thủ công
+        Chip addChip = new Chip(this);
+        addChip.setText("+ Thêm tag");
+        addChip.setChipBackgroundColorResource(android.R.color.transparent);
+        addChip.setChipStrokeWidth(2f);
+        addChip.setOnClickListener(v -> showAddCustomTagDialog());
+        chipGroupTag.addView(addChip);
+
+        for (String tag: allTags) {
+            Chip chip = new Chip(this);
+            chip.setText("#" + tag);
+            chip.setCheckable(true);
+            chip.setChecked(note.getTags().contains(tag));
+
+            // nếu Tag là do người dùng tự thêm
+            if (!suggestedTags.contains(tag)){
+                chip.setCloseIconVisible(true);
+                chip.setOnCloseIconClickListener(v -> {
+                    note.getTags().remove(tag);
+                updateAITagSuggestion(); // vẽ lại danh sách tag
+                });
+            }
+
+            // sự kiện khi người dùng bấm chọn/ bỏ chọn tag
+            chip.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (isChecked){
+                    if (!note.getTags().contains(tag)){
+                        note.getTags().add(tag);
+                    }
+                } else {
+                    note.getTags().remove(tag);
+
+                }
+            });
+            chipGroupTag.addView(chip);
+        }
+    }
+
+    private void showAddCustomTagDialog() {
+        EditText input = new EditText(this);
+        input.setHint("Nhập tag mới");
+        new AlertDialog.Builder(this)
+                .setTitle("Tạo tag tùy chỉnh")
+                .setView(input)
+                .setPositiveButton("Thêm", (dialog, which) ->{
+                    String customTag = input.getText().toString().trim();
+                    if (customTag.startsWith("#")){
+                        customTag = customTag.substring(1).trim();
+                    }
+                    if (!customTag.isEmpty()){
+                        if (!note.getTags().contains(customTag)){
+                            note.getTags().add(customTag);
+                        }
+                        updateAITagSuggestion();
+                        Toast.makeText(this, "Tag đã được thêm: #" + customTag , Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Hủy", null)
+                .show();
+
     }
 
     private void saveNote() {

@@ -34,5 +34,11 @@
         android:title="@string/delete"
         android:icon="@drawable/ic_delete"
         app:showAsAction="never" />
+    <item
+        android:id="@+id/action_scan_text"
+        android:title="Quét chữ từ ảnh"
+        android:icon="@drawable/ic_search"
+        app:showAsAction="ifRoom"/>
+
 
 </menu>
