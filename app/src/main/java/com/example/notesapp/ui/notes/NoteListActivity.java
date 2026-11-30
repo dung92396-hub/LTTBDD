@@ -21,6 +21,7 @@ import com.example.notesapp.protocol.NoteProtocol;
 import com.example.notesapp.protocol.SessionProtocol;
 import com.example.notesapp.ui.auth.LoginActivity;
 import com.example.notesapp.ui.settings.SettingsActivity;
+import com.example.notesapp.util.FocusTimerActivity;
 import com.example.notesapp.util.ThemeManager;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
@@ -83,6 +84,7 @@ public class NoteListActivity extends AppCompatActivity {
             public void afterTextChanged(Editable s) {
             }
         });
+        startActivity(new Intent(this, FocusTimerActivity.class));
     }
 
     @Override
