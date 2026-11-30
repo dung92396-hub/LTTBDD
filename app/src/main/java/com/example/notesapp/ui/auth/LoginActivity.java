@@ -14,23 +14,35 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.auth.AuthManager;
-import com.example.notesapp.data.local.UserStore;
-import com.example.notesapp.domain.auth.AuthProtocol;
-import com.example.notesapp.domain.auth.AuthResult;
-import com.example.notesapp.domain.auth.SessionProtocol;
-import com.example.notesapp.ui.common.Navigation;
-import com.example.notesapp.ui.theme.ThemeManager;
-import com.example.notesapp.ui.theme.WindowChrome;
+import com.example.notesapp.data.AuthManager;
+import com.example.notesapp.data.model.User;
+import com.example.notesapp.protocol.AuthProtocol;
+import com.example.notesapp.protocol.AuthResult;
+import com.example.notesapp.protocol.SessionProtocol;
+import com.example.notesapp.ui.notes.NoteListActivity;
+import com.example.notesapp.util.ThemeManager;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 
 public class LoginActivity extends AppCompatActivity {
 
     private AuthProtocol auth;
     private SessionProtocol session;
+    private GoogleSignInClient googleSignInClient;
 
     private EditText etEmail;
     private EditText etPassword;
     private CheckBox cbRemember;
+
+    private static final String PREFS_AUTOFILL = "login_autofill_prefs";
+    private static final String KEY_SAVED_EMAIL = "saved_email";
+    private static final String KEY_SAVED_PASS = "saved_pass";
+    private static final String KEY_IS_SAVED = "is_saved";
 
     private final ActivityResultLauncher<Intent> registerLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -44,6 +56,24 @@ public class LoginActivity extends AppCompatActivity {
                 }
             });
 
+    private final ActivityResultLauncher<Intent> googleSignInLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    try {
+                        GoogleSignInAccount account = GoogleSignIn.getSignedInAccountFromIntent(result.getData())
+                                .getResult(ApiException.class);
+                        if (account != null && account.getIdToken() != null) {
+                            handleGoogleToken(account.getIdToken());
+                        } else {
+                            Toast.makeText(this, "Không lấy được Google ID Token", Toast.LENGTH_SHORT).show();
+                        }
+                    } catch (ApiException e) {
+                        Toast.makeText(this, "Lỗi Google Sign-In (Mã: " + e.getStatusCode() + ")", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -51,15 +81,32 @@ public class LoginActivity extends AppCompatActivity {
         auth = AuthManager.get(this);
         session = auth.session();
 
-        if (session.isRemembered()) {
-            Navigation.openNotes(this);
+        // 1. Nếu có chọn "Ghi nhớ đăng nhập" và Firebase vẫn còn phiên -> vào thẳng màn hình ghi chú
+        if (session.isLoggedIn()) {
+            openNotes();
             return;
         }
 
+        // 2. Nếu không chọn "Ghi nhớ đăng nhập" ở lần trước mà vẫn còn sót phiên -> dọn dẹp sạch
+        if (FirebaseAuth.getInstance().getCurrentUser() != null || session.isLoggedIn()) {
+            session.logout();
+        }
+
         setContentView(R.layout.activity_login);
-        WindowChrome.applyStatusBar(this);
+        ThemeManager.applyStatusBar(this);
+
+        setupGoogleSignIn();
         bindViews();
         bindActions();
+        loadAutofillCredentials();
+    }
+
+    private void setupGoogleSignIn() {
+        GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                .requestIdToken(getString(R.string.default_web_client_id))
+                .requestEmail()
+                .build();
+        googleSignInClient = GoogleSignIn.getClient(this, gso);
     }
 
     private void bindViews() {
@@ -70,22 +117,29 @@ public class LoginActivity extends AppCompatActivity {
 
     private void bindActions() {
         Button btnLogin = findViewById(R.id.btn_login);
-        Button btnDemo = findViewById(R.id.btn_demo_fill);
         Button btnGoogle = findViewById(R.id.btn_google);
-        Button btnFacebook = findViewById(R.id.btn_facebook);
         TextView tvForgot = findViewById(R.id.tv_forgot);
         TextView tvRegister = findViewById(R.id.tv_register);
 
         ThemeManager.tintPrimaryButton(btnLogin);
 
         btnLogin.setOnClickListener(v -> attemptLogin());
-        btnDemo.setOnClickListener(v -> fillDemoAccount());
         tvForgot.setOnClickListener(v ->
                 startActivity(new Intent(this, ForgotPasswordActivity.class)));
         tvRegister.setOnClickListener(v ->
                 registerLauncher.launch(new Intent(this, RegisterActivity.class)));
-        btnGoogle.setOnClickListener(v -> demoFeature());
-        btnFacebook.setOnClickListener(v -> demoFeature());
+        btnGoogle.setOnClickListener(v -> {
+            Intent signInIntent = googleSignInClient.getSignInIntent();
+            googleSignInLauncher.launch(signInIntent);
+        });
+    }
+
+    private void showAuthError(AuthResult result) {
+        if (result.errorMessage != null) {
+            Toast.makeText(this, result.errorMessage, Toast.LENGTH_LONG).show();
+        } else if (result.messageRes != 0) {
+            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void attemptLogin() {
@@ -97,29 +151,68 @@ public class LoginActivity extends AppCompatActivity {
             return;
         }
 
-        AuthResult result = auth.login(email, password, cbRemember.isChecked());
-        if (!result.success) {
-            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
-            return;
-        }
+        auth.login(email, password, result -> {
+            if (!result.success) {
+                showAuthError(result);
+                return;
+            }
 
-        if (result.requiresTwoFactor) {
-            startActivity(new Intent(this, TwoFactorActivity.class));
-            return;
-        }
 
-        Toast.makeText(this, R.string.toast_login_success, Toast.LENGTH_SHORT).show();
-        Navigation.openNotes(this);
+            User user = auth.users().findByEmail(email);
+            if (user != null) {
+                session.saveSession(user, cbRemember.isChecked());
+
+            }
+            saveAutofillCredentials(email, password, cbRemember.isChecked());
+            Toast.makeText(this, R.string.toast_login_success, Toast.LENGTH_SHORT).show();
+            openNotes();
+        });
     }
 
-    private void fillDemoAccount() {
-        etEmail.setText(UserStore.DEMO_EMAIL);
-        etPassword.setText(UserStore.DEMO_PASSWORD);
-        etPassword.requestFocus();
-        Toast.makeText(this, R.string.toast_demo_filled, Toast.LENGTH_SHORT).show();
+    private void handleGoogleToken(String idToken) {
+        auth.loginWithGoogle(idToken, result -> {
+            if (!result.success) {
+                showAuthError(result);
+                return;
+            }
+
+            FirebaseUser fbUser = FirebaseAuth.getInstance().getCurrentUser();
+            if (fbUser != null && fbUser.getEmail() != null) {
+                User user = auth.users().findByEmail(fbUser.getEmail());
+                if (user != null) {
+                    session.saveSession(user, cbRemember.isChecked());
+                }
+            }
+
+            Toast.makeText(this, R.string.toast_login_success, Toast.LENGTH_SHORT).show();
+            openNotes();
+        });
+    }
+    private void saveAutofillCredentials(String email, String password, boolean remember) {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_AUTOFILL, MODE_PRIVATE);
+        if (remember) {
+            prefs.edit()
+                    .putString(KEY_SAVED_EMAIL, email)
+                    .putString(KEY_SAVED_PASS, password)
+                    .putBoolean(KEY_IS_SAVED, true)
+                    .apply();
+        } else {
+            prefs.edit().clear().apply();
+        }
     }
 
-    private void demoFeature() {
-        Toast.makeText(this, R.string.toast_demo_feature, Toast.LENGTH_SHORT).show();
+    private void loadAutofillCredentials() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_AUTOFILL, MODE_PRIVATE);
+        if (prefs.getBoolean(KEY_IS_SAVED, false)) {
+            etEmail.setText(prefs.getString(KEY_SAVED_EMAIL, ""));
+            etPassword.setText(prefs.getString(KEY_SAVED_PASS, ""));
+            cbRemember.setChecked(true);
+        }
+    }
+    private void openNotes() {
+        Intent intent = new Intent(this, NoteListActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 }

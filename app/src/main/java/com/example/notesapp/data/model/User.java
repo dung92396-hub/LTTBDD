@@ -7,7 +7,7 @@ public class User implements Serializable {
     private String email;
     private String displayName;
     private String password;
-    private boolean twoFactorEnabled = false;
+
 
     public User() {
     }
@@ -42,11 +42,5 @@ public class User implements Serializable {
         this.password = password;
     }
 
-    public boolean isTwoFactorEnabled() {
-        return twoFactorEnabled;
-    }
 
-    public void setTwoFactorEnabled(boolean twoFactorEnabled) {
-        this.twoFactorEnabled = twoFactorEnabled;
-    }
 }

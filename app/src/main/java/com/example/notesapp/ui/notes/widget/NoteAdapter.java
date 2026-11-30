@@ -2,6 +2,7 @@ package com.example.notesapp.ui.notes.widget;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,9 +16,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.notesapp.R;
 import com.example.notesapp.data.model.Note;
-import com.example.notesapp.ui.theme.ColorUtils;
-import com.example.notesapp.ui.theme.NotePalette;
-import com.example.notesapp.ui.theme.ThemeManager;
+import com.example.notesapp.util.NotePalette;
+import com.example.notesapp.util.ThemeManager;
 import com.google.android.material.card.MaterialCardView;
 
 import java.text.SimpleDateFormat;
@@ -147,9 +147,9 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
 
             card.setCardBackgroundColor(background);
             tvTitle.setTextColor(textColor);
-            tvPreview.setTextColor(ColorUtils.withAlpha(textColor, 0.72f));
-            tvMeta.setTextColor(ColorUtils.withAlpha(textColor, 0.6f));
-            ivPin.setImageTintList(ColorStateList.valueOf(ColorUtils.withAlpha(textColor, 0.7f)));
+            tvPreview.setTextColor(withAlpha(textColor, 0.72f));
+            tvMeta.setTextColor(withAlpha(textColor, 0.6f));
+            ivPin.setImageTintList(ColorStateList.valueOf(withAlpha(textColor, 0.7f)));
             ivPin.setVisibility(note.isPinned() ? View.VISIBLE : View.GONE);
         }
 
@@ -200,4 +200,8 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
         }
     }
 
+    private static int withAlpha(int color, float alpha) {
+        int a = Math.round(Color.alpha(color) * alpha);
+        return Color.argb(a, Color.red(color), Color.green(color), Color.blue(color));
+    }
 }

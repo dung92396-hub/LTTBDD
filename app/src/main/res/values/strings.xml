@@ -26,10 +26,7 @@
     <string name="no_account">Chưa có tài khoản? Đăng ký</string>
     <string name="social_login">Hoặc đăng nhập với</string>
     <string name="login_google">Google</string>
-    <string name="login_facebook">Facebook</string>
-    <string name="demo_account_hint">Tài khoản demo: demo@notes.app • 123456</string>
-    <string name="demo_fill">Dùng tài khoản demo</string>
-    <string name="toast_demo_filled">Đã điền tài khoản demo, nhấn Đăng nhập</string>
+
 
     <!-- Đăng ký -->
     <string name="register_title">Tạo tài khoản</string>
@@ -41,7 +38,7 @@
 
     <!-- Quên mật khẩu -->
     <string name="forgot_title">Khôi phục mật khẩu</string>
-    <string name="forgot_subtitle">Nhập email để nhận liên kết đặt lại mật khẩu (giả lập).</string>
+    <string name="forgot_subtitle">Nhập email để nhận liên kết đặt lại mật khẩu.</string>
     <string name="send_reset_link">Gửi liên kết</string>
     <string name="back_to_login">Quay lại đăng nhập</string>
 
@@ -76,19 +73,42 @@
     <string name="attachments">Tập đính kèm</string>
     <string name="no_attachments">Chưa có tập đính kèm</string>
     <string name="attachment_default">Tập</string>
+    <string name="attachment_import_unsupported">Chỉ hỗ trợ ảnh, PDF và Word</string>
+    <string name="attachment_import_too_large">Tệp quá lớn (tối đa %1$s)</string>
+    <string name="attachment_import_failed">Không thể đính kèm tệp</string>
+    <string name="attachment_missing">Tệp đính kèm không còn tồn tại</string>
 
-    <!-- Cài đặt -->
+    <!-- Cài đặt & Thông tin cá nhân -->
     <string name="settings_title">Cài đặt</string>
+    <string name="personal_info">Thông tin cá nhân</string>
+    <string name="edit_display_name">Sửa tên người dùng</string>
+    <string name="edit_display_name_title">Đổi tên người dùng</string>
+    <string name="new_display_name_hint">Tên hiển thị mới</string>
+    <string name="change_password">Đổi mật khẩu</string>
+    <string name="change_password_title">Đổi mật khẩu</string>
+    <string name="current_password">Mật khẩu hiện tại</string>
+    <string name="new_password">Mật khẩu mới</string>
+    <string name="confirm_new_password">Xác nhận mật khẩu mới</string>
+    <string name="google_account_password_note">Tài khoản đăng nhập bằng Google không hỗ trợ đổi mật khẩu tại đây.</string>
     <string name="appearance">Giao diện</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_dark">Tối</string>
     <string name="accent_color">Màu nhấn</string>
-    <string name="security">Bảo mật</string>
-    <string name="enable_two_factor">Bật xác thực 2 bước</string>
     <string name="account">Tài khoản</string>
-    <string name="account_summary">%1$s\n%2$s</string>
     <string name="app_version">Phiên bản 1.0</string>
-
+    <string name="toast_name_updated">Đã cập nhật tên người dùng</string>
+    <string name="toast_password_changed">Đã đổi mật khẩu thành công</string>
+    <string name="error_empty_display_name">Tên người dùng không được để trống</string>
+    <string name="error_wrong_current_password">Mật khẩu hiện tại không đúng</string>
+    <string name="error_same_password">Mật khẩu mới phải khác mật khẩu hiện tại</string>
+    <string name="error_password_change_unsupported">Tài khoản Google không hỗ trợ đổi mật khẩu trực tiếp</string>
+    <!-- Bổ sung cho activity_profile.xml -->
+    <string name="security">Bảo mật</string>
+    <string name="profile_title">Thông tin cá nhân</string>
+    <string name="profile_info_section">Hồ sơ tài khoản</string>
+    <string name="profile_edit_name">Sửa tên người dùng</string>
+    <string name="profile_email_note">Email dùng để định danh tài khoản và không thể thay đổi.</string>
+    <string name="profile_google_no_password">Tài khoản đăng nhập bằng Google không sử dụng mật khẩu.</string>
     <!-- Thông báo -->
     <string name="toast_demo_feature">Tính năng demo — sẽ hoàn thiện sau.</string>
     <string name="toast_login_success">Đăng nhập thành công</string>
@@ -96,7 +116,7 @@
     <string name="toast_note_saved">Đã lưu ghi chú</string>
     <string name="toast_note_deleted">Đã xóa ghi chú</string>
     <string name="toast_note_not_found">Ghi chú không tồn tại</string>
-    <string name="toast_reset_sent">Đã gửi liên kết đặt lại (giả lập)</string>
+    <string name="toast_reset_sent">Đã gửi liên kết đặt lại </string>
     <string name="toast_fill_all">Vui lòng nhập đầy đủ thông tin</string>
     <string name="toast_password_mismatch">Mật khẩu xác nhận không khớp</string>
     <string name="toast_invalid_code">Mã xác thực không đúng</string>

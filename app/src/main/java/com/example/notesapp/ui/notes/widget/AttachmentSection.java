@@ -10,23 +10,22 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.local.AttachmentFactory;
+import com.example.notesapp.data.local.AttachmentStorage;
 import com.example.notesapp.data.model.Attachment;
 import com.example.notesapp.util.FileUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/**
- * Quản lý vùng đính kèm trong trình soạn thảo ghi chú:
- * giữ danh sách tệp đang làm việc, hiển thị và mở tệp khi chạm.
- */
 public class AttachmentSection {
 
     private final Context context;
     private final LinearLayout listContainer;
     private final TextView emptyHint;
     private final List<Attachment> workingList = new ArrayList<>();
+    private final ExecutorService importExecutor = Executors.newSingleThreadExecutor();
 
     private int textColor;
 
@@ -36,17 +35,11 @@ public class AttachmentSection {
         this.emptyHint = emptyHint;
     }
 
-    /**
-     * Thay toàn bộ danh sách tệp (khi mở ghi chú).
-     */
     public void set(List<Attachment> attachments) {
         workingList.clear();
         workingList.addAll(attachments);
     }
 
-    /**
-     * Khôi phục danh sách từ Bundle đã lưu khi xoay màn hình.
-     */
     public void restore(Object saved) {
         workingList.clear();
         if (saved instanceof List) {
@@ -58,25 +51,41 @@ public class AttachmentSection {
         }
     }
 
-    /**
-     * Bản sao danh sách hiện tại, dùng khi lưu ghi chú hoặc lưu trạng thái xoay màn hình.
-     * Trả về {@link ArrayList} để có thể đưa trực tiếp vào {@code Bundle} (Serializable).
-     */
     public ArrayList<Attachment> snapshot() {
         return new ArrayList<>(workingList);
     }
 
-    /**
-     * Thêm tệp người dùng vừa chọn từ trình chọn tệp.
-     */
     public void add(Uri uri) {
-        workingList.add(AttachmentFactory.fromUri(context, uri));
-        render();
+        importExecutor.execute(() -> {
+            try {
+                Attachment attachment = AttachmentStorage.importFrom(context, uri);
+                listContainer.post(() -> {
+                    workingList.add(attachment);
+                    render();
+                });
+            } catch (AttachmentStorage.ImportException e) {
+                listContainer.post(() -> Toast.makeText(context, messageOf(e),
+                        Toast.LENGTH_SHORT).show());
+            }
+        });
     }
 
-    /**
-     * Vẽ lại danh sách; gọi lại sau mỗi lần đổi màu nền ghi chú.
-     */
+    public void destroy() {
+        importExecutor.shutdownNow();
+    }
+
+    private String messageOf(AttachmentStorage.ImportException error) {
+        switch (error.getReason()) {
+            case UNSUPPORTED:
+                return context.getString(R.string.attachment_import_unsupported);
+            case TOO_LARGE:
+                return context.getString(R.string.attachment_import_too_large,
+                        FileUtils.formatSize(context, AttachmentStorage.MAX_SIZE_BYTES));
+            default:
+                return context.getString(R.string.attachment_import_failed);
+        }
+    }
+
     public void render(int textColor) {
         this.textColor = textColor;
         render();
@@ -109,8 +118,13 @@ public class AttachmentSection {
     }
 
     private void open(Attachment attachment) {
+        Uri contentUri = AttachmentStorage.uriOf(context, attachment);
+        if (contentUri == null) {
+            Toast.makeText(context, R.string.attachment_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
         Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setDataAndType(Uri.parse(attachment.getUri()), attachment.getMimeType());
+        intent.setDataAndType(contentUri, AttachmentStorage.openMime(attachment));
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try {
             context.startActivity(intent);

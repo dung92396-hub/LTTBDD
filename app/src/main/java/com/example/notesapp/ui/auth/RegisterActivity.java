@@ -11,11 +11,10 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.notesapp.R;
-import com.example.notesapp.data.auth.AuthManager;
-import com.example.notesapp.domain.auth.AuthProtocol;
-import com.example.notesapp.domain.auth.AuthResult;
-import com.example.notesapp.ui.theme.ThemeManager;
-import com.example.notesapp.ui.theme.WindowChrome;
+import com.example.notesapp.data.AuthManager;
+import com.example.notesapp.protocol.AuthProtocol;
+import com.example.notesapp.protocol.AuthResult;
+import com.example.notesapp.util.ThemeManager;
 import com.google.android.material.appbar.MaterialToolbar;
 
 public class RegisterActivity extends AppCompatActivity {
@@ -37,7 +36,7 @@ public class RegisterActivity extends AppCompatActivity {
         auth = AuthManager.get(this);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        WindowChrome.applyAccent(this, toolbar);
+        ThemeManager.applyAccent(this, toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
 
         etName = findViewById(R.id.et_name);
@@ -52,7 +51,13 @@ public class RegisterActivity extends AppCompatActivity {
         btnRegister.setOnClickListener(v -> attemptRegister());
         tvLogin.setOnClickListener(v -> finish());
     }
-
+    private void showAuthError(AuthResult result) {
+        if (result.errorMessage != null) {
+            Toast.makeText(this, result.errorMessage, Toast.LENGTH_LONG).show();
+        } else if (result.messageRes != 0) {
+            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
+        }
+    }
     private void attemptRegister() {
         String name = etName.getText().toString().trim();
         String email = etEmail.getText().toString().trim();
@@ -69,16 +74,16 @@ public class RegisterActivity extends AppCompatActivity {
             return;
         }
 
-        AuthResult result = auth.register(name, email, password);
-        if (!result.success) {
-            Toast.makeText(this, result.messageRes, Toast.LENGTH_SHORT).show();
-            return;
-        }
+        auth.register(name, email, password, result -> {
+            if (!result.success) {
+                showAuthError(result);
+                return;
+            }
 
-        Toast.makeText(this, R.string.toast_register_success, Toast.LENGTH_SHORT).show();
-        Intent data = new Intent();
-        data.putExtra(EXTRA_EMAIL, email);
-        setResult(RESULT_OK, data);
-        finish();
-    }
-}
+            Toast.makeText(this, R.string.toast_register_success, Toast.LENGTH_SHORT).show();
+            Intent data = new Intent();
+            data.putExtra(EXTRA_EMAIL, email);
+            setResult(RESULT_OK, data);
+            finish();
+        });
+}}
