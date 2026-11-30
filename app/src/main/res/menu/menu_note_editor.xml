@@ -8,19 +8,27 @@
         android:icon="@drawable/ic_save"
         app:showAsAction="always" />
     <item
-        android:id="@+id/action_pin"
-        android:title="@string/pin"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_reminder"
-        android:title="@string/reminder"
-        android:icon="@drawable/ic_alarm"
-        app:showAsAction="never"/>
-    <item
         android:id="@+id/action_attach"
         android:title="@string/attach_file"
         android:icon="@drawable/ic_attach"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_focus_timer"
+        android:title="Đếm giờ tập trung"
+        android:icon="@drawable/ic_alarm"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/action_pin"
+        android:title="@string/pin"
+        app:showAsAction="never" />
+
+
+
+    <item
+        android:id="@+id/action_reminder"
+        android:title="@string/reminder"
+        app:showAsAction="never"/>
+
     <item
         android:id="@+id/action_checklist"
         android:title="@string/toggle_checklist"

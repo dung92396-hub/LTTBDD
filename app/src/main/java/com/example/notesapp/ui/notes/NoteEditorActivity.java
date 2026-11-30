@@ -43,6 +43,7 @@ import com.example.notesapp.protocol.SessionProtocol;
 import com.example.notesapp.receiver.ReminderScheduler;
 import com.example.notesapp.ui.auth.LoginActivity;
 import com.example.notesapp.util.FileUtils;
+import com.example.notesapp.util.FocusTimerActivity;
 import com.example.notesapp.util.NotePalette;
 import com.example.notesapp.util.ThemeManager;
 import com.google.android.material.appbar.MaterialToolbar;
@@ -316,6 +317,11 @@ public class NoteEditorActivity extends AppCompatActivity {
         }
         if (id == R.id.action_attach) {
             filePicker.launch(new String[]{"*/*"});
+            return true;
+        }
+        if (id == R.id.action_focus_timer) {
+            Intent intent = new Intent(this, FocusTimerActivity.class);
+            startActivity(intent);
             return true;
         }
         if (id == R.id.action_checklist) {
