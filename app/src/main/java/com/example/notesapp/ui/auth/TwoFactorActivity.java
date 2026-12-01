@@ -13,7 +13,6 @@ import com.example.notesapp.R;
 import com.example.notesapp.data.AuthManager;
 import com.example.notesapp.data.model.User;
 import com.example.notesapp.protocol.AuthProtocol;
-import com.example.notesapp.protocol.AuthResult;
 import com.example.notesapp.ui.notes.NoteListActivity;
 import com.example.notesapp.util.ThemeManager;
 import com.google.android.material.appbar.MaterialToolbar;

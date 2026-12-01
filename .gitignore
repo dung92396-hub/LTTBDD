@@ -24,3 +24,9 @@ captures/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Cloned repos (khong commit)
+/Hoen/
+/Nhu/
+/huynh/
+/PD/

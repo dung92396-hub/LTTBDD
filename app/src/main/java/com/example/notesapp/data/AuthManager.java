@@ -20,22 +20,27 @@ import com.google.firebase.auth.UserProfileChangeRequest;
 public class AuthManager implements AuthProtocol {
 
     public static final int MIN_PASSWORD_LENGTH = 6;
-
-    private static AuthManager instance;
+    private static volatile AuthManager instance;
 
     private final FirebaseAuth firebaseAuth;
     private final UserStore store;
     private final SessionManager session;
+    private final FirestoreUserRepository userRepo;
 
     private AuthManager(Context context) {
         firebaseAuth = FirebaseAuth.getInstance();
         store = new UserStore(context);
         session = new SessionManager(context);
+        userRepo = new FirestoreUserRepository(store);
     }
 
-    public static synchronized AuthManager get(Context context) {
+    public static AuthManager get(Context context) {
         if (instance == null) {
-            instance = new AuthManager(context.getApplicationContext());
+            synchronized (AuthManager.class) {
+                if (instance == null) {
+                    instance = new AuthManager(context.getApplicationContext());
+                }
+            }
         }
         return instance;
     }
@@ -49,10 +54,12 @@ public class AuthManager implements AuthProtocol {
     public UserDirectory users() {
         return store;
     }
-
+// Xử lý đăng nhập email/password
     @Override
     public void login(String email, String password, AuthCallback callback) {
-        firebaseAuth.signInWithEmailAndPassword(email, password)
+        String normalizedEmail = email == null ? "" : email.trim();
+
+        firebaseAuth.signInWithEmailAndPassword(normalizedEmail, password)
                 .addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) {
                         callback.onResult(AuthResult.fail("Email hoặc mật khẩu không chính xác"));
@@ -65,18 +72,10 @@ public class AuthManager implements AuthProtocol {
                         return;
                     }
 
-                    User localUser = store.findByEmail(email);
-                    if (localUser == null) {
-                        String name = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
-                        localUser = new User(email, name, "");
-                        store.save(localUser);
-                    }
-
-                    session.saveSession(localUser);
-                    callback.onResult(AuthResult.ok());
+                    syncAndSaveSession(fbUser, normalizedEmail, "password", false, callback);
                 });
     }
-
+//Xử lý đăng nhập bằng google
     @Override
     public void loginWithGoogle(String idToken, AuthCallback callback) {
         AuthCredential credential = GoogleAuthProvider.getCredential(idToken, null);
@@ -93,27 +92,34 @@ public class AuthManager implements AuthProtocol {
                         return;
                     }
 
-                    String email = fbUser.getEmail();
-                    String googleName = fbUser.getDisplayName() != null ? fbUser.getDisplayName() : email;
-
-                    User localUser = store.findByEmail(email);
-                    if (localUser != null && localUser.getDisplayName() != null && !localUser.getDisplayName().trim().isEmpty()) {
-                        if (!localUser.getDisplayName().equals(fbUser.getDisplayName())) {
-                            UserProfileChangeRequest syncName = new UserProfileChangeRequest.Builder()
-                                    .setDisplayName(localUser.getDisplayName())
-                                    .build();
-                            fbUser.updateProfile(syncName);
-                        }
-                    } else {
-                        localUser = new User(email, googleName, "");
-                        store.save(localUser);
-                    }
-
-                    session.saveSession(localUser);
-                    callback.onResult(AuthResult.ok());
+                    syncAndSaveSession(fbUser, fbUser.getEmail(), "google.com", true, callback);
                 });
     }
 
+
+     //Hàm dùng chung để đồng bộ thông tin User lên Firestore và lưu Session, tránh lặp lại logic giữa login thường và login Google.
+
+    private void syncAndSaveSession(FirebaseUser fbUser, String email, String provider, boolean syncProfileBack, AuthCallback callback) {
+        String fallbackName = (fbUser.getDisplayName() != null && !fbUser.getDisplayName().isEmpty())
+                ? fbUser.getDisplayName()
+                : email;
+
+        userRepo.syncUserOnAuth(fbUser.getUid(), email, fallbackName, provider, (syncedUser, error) -> {
+            User finalUser = syncedUser != null ? syncedUser : new User(fbUser.getUid(), email, fallbackName, provider);
+
+            if (syncProfileBack && finalUser.getDisplayName() != null
+                    && !finalUser.getDisplayName().equals(fbUser.getDisplayName())) {
+                UserProfileChangeRequest syncName = new UserProfileChangeRequest.Builder()
+                        .setDisplayName(finalUser.getDisplayName())
+                        .build();
+                fbUser.updateProfile(syncName);
+            }
+
+            session.saveSession(finalUser);
+            callback.onResult(AuthResult.ok());
+        });
+    }
+//Xử lý đăng ký
     @Override
     public void register(String displayName, String email, String password, AuthCallback callback) {
         String normalizedEmail = email == null ? "" : email.trim();
@@ -136,36 +142,38 @@ public class AuthManager implements AuthProtocol {
                     }
 
                     FirebaseUser fbUser = firebaseAuth.getCurrentUser();
-                    if (fbUser != null) {
-                        UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
-                                .setDisplayName(normalizedName)
-                                .build();
-                        fbUser.updateProfile(profileUpdates).addOnCompleteListener(updateTask -> {
-                            User user = new User(normalizedEmail, normalizedName, "");
-                            store.save(user);
-                            firebaseAuth.signOut();
-                            callback.onResult(AuthResult.ok());
-                        });
-                    } else {
-                        User user = new User(normalizedEmail, normalizedName, "");
-                        store.save(user);
-                        firebaseAuth.signOut();
-                        callback.onResult(AuthResult.ok());
+                    if (fbUser == null) {
+                        callback.onResult(AuthResult.fail(R.string.auth_error_account_not_found));
+                        return;
                     }
+
+                    UserProfileChangeRequest profileUpdates = new UserProfileChangeRequest.Builder()
+                            .setDisplayName(normalizedName)
+                            .build();
+
+                    fbUser.updateProfile(profileUpdates).addOnCompleteListener(updateTask ->
+                            userRepo.syncUserOnAuth(fbUser.getUid(), normalizedEmail, normalizedName, "password", (user, error) -> {
+                                firebaseAuth.signOut();
+                                callback.onResult(AuthResult.ok());
+                            })
+                    );
                 });
     }
-
+//Xử lý quên mật khẩu
     @Override
     public void requestPasswordReset(String email, AuthCallback callback) {
-        firebaseAuth.sendPasswordResetEmail(email)
+        String normalizedEmail = email == null ? "" : email.trim();
+        if (!Patterns.EMAIL_ADDRESS.matcher(normalizedEmail).matches()) {
+            callback.onResult(AuthResult.fail(R.string.auth_error_invalid_email));
+            return;
+        }
+
+        firebaseAuth.sendPasswordResetEmail(normalizedEmail)
                 .addOnCompleteListener(task -> {
                     if (task.isSuccessful()) {
                         callback.onResult(AuthResult.ok());
                     } else {
-                        String msg = task.getException() != null
-                                ? task.getException().getLocalizedMessage()
-                                : "Không thể gửi email khôi phục";
-                        callback.onResult(AuthResult.fail(msg));
+                        callback.onResult(AuthResult.fail(getErrorMessage(task.getException(), "Không thể gửi email khôi phục")));
                     }
                 });
     }
@@ -179,8 +187,7 @@ public class AuthManager implements AuthProtocol {
         }
 
         FirebaseUser fbUser = firebaseAuth.getCurrentUser();
-        String currentEmail = session.getEmail();
-        if (fbUser == null || currentEmail == null) {
+        if (fbUser == null || fbUser.getEmail() == null) {
             callback.onResult(AuthResult.fail(R.string.auth_error_session_expired));
             return;
         }
@@ -191,22 +198,16 @@ public class AuthManager implements AuthProtocol {
 
         fbUser.updateProfile(profileUpdates).addOnCompleteListener(task -> {
             if (!task.isSuccessful()) {
-                String msg = task.getException() != null
-                        ? task.getException().getLocalizedMessage()
-                        : "Không thể cập nhật tên hiển thị";
-                callback.onResult(AuthResult.fail(msg));
+                callback.onResult(AuthResult.fail(getErrorMessage(task.getException(), "Không thể cập nhật tên hiển thị")));
                 return;
             }
 
-            User localUser = store.findByEmail(currentEmail);
-            if (localUser == null) {
-                localUser = new User(currentEmail, normalizedName, "");
-            } else {
-                localUser.setDisplayName(normalizedName);
-            }
-            store.save(localUser);
-            session.saveSession(localUser, session.isRemembered());
-            callback.onResult(AuthResult.ok());
+            userRepo.updateDisplayName(fbUser.getUid(), fbUser.getEmail(), normalizedName, (updatedUser, error) -> {
+                if (updatedUser != null) {
+                    session.saveSession(updatedUser, session.isRemembered());
+                }
+                callback.onResult(AuthResult.ok());
+            });
         });
     }
 
@@ -228,14 +229,7 @@ public class AuthManager implements AuthProtocol {
             return;
         }
 
-        boolean hasPasswordProvider = false;
-        for (UserInfo info : fbUser.getProviderData()) {
-            if (EmailAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
-                hasPasswordProvider = true;
-                break;
-            }
-        }
-        if (!hasPasswordProvider) {
+        if (!isEmailPasswordUser(fbUser)) {
             callback.onResult(AuthResult.fail(R.string.error_password_change_unsupported));
             return;
         }
@@ -251,12 +245,22 @@ public class AuthManager implements AuthProtocol {
                 if (updateTask.isSuccessful()) {
                     callback.onResult(AuthResult.ok());
                 } else {
-                    String msg = updateTask.getException() != null
-                            ? updateTask.getException().getLocalizedMessage()
-                            : "Không thể đổi mật khẩu";
-                    callback.onResult(AuthResult.fail(msg));
+                    callback.onResult(AuthResult.fail(getErrorMessage(updateTask.getException(), "Không thể đổi mật khẩu")));
                 }
             });
         });
+    }
+
+    private boolean isEmailPasswordUser(FirebaseUser fbUser) {
+        for (UserInfo info : fbUser.getProviderData()) {
+            if (EmailAuthProvider.PROVIDER_ID.equals(info.getProviderId())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String getErrorMessage(Exception e, String fallback) {
+        return (e != null && e.getLocalizedMessage() != null) ? e.getLocalizedMessage() : fallback;
     }
 }

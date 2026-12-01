@@ -11,6 +11,11 @@
         android:title="@string/menu_sort_title"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_ai_analyze"
+        android:title="@string/ai_analyze"
+        android:icon="@drawable/ic_keypoints"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/action_settings"
         android:title="@string/settings"
         android:icon="@drawable/ic_settings"

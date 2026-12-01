@@ -66,6 +66,7 @@ import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
 import com.example.notesapp.util.GeminiService;
 import com.example.notesapp.util.GeminiService.ActionItemCallback;
+import com.example.notesapp.util.GeminiService.AnalyzeCallback;
 import com.example.notesapp.util.GeminiService.ImproveCallback;
 import com.example.notesapp.util.GeminiService.KeyPointCallback;
 import com.example.notesapp.util.GeminiService.SummarizeCallback;
@@ -345,6 +346,10 @@ public class NoteEditorActivity extends AppCompatActivity {
             imagePicker.launch("image/*");
             return true;
         }
+        if (id == R.id.action_ai_analyze) {
+            analyzeCurrentNote();
+            return true;
+        }
         if (id == R.id.action_ai_summarize) {
             String content = etContent.getText().toString().trim();
             if (content.isEmpty()) {
@@ -420,6 +425,56 @@ public class NoteEditorActivity extends AppCompatActivity {
             return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    private void analyzeCurrentNote() {
+        String title = etTitle.getText().toString().trim();
+        String content = etContent.getText().toString().trim();
+        if (title.isEmpty() && content.isEmpty()) {
+            Toast.makeText(this, R.string.ai_no_content, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        StringBuilder input = new StringBuilder();
+        if (!title.isEmpty()) {
+            input.append(title).append('\n');
+        }
+        if (!content.isEmpty()) {
+            input.append(content);
+        }
+
+        AlertDialog progress = new AlertDialog.Builder(this)
+                .setMessage(R.string.ai_analyzing)
+                .setCancelable(false)
+                .create();
+        progress.show();
+
+        geminiService.analyzeNote(input.toString(), new AnalyzeCallback() {
+            @Override
+            public void onResult(String analysis) {
+                progress.dismiss();
+                if (isFinishing() || isDestroyed()) {
+                    return;
+                }
+                if (analysis == null || analysis.trim().isEmpty()) {
+                    Toast.makeText(NoteEditorActivity.this, R.string.ai_empty_result, Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                new AlertDialog.Builder(NoteEditorActivity.this)
+                        .setTitle(R.string.ai_result_title)
+                        .setMessage(analysis)
+                        .setPositiveButton(R.string.close, null)
+                        .show();
+            }
+
+            @Override
+            public void onError(String message) {
+                progress.dismiss();
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(NoteEditorActivity.this, message, Toast.LENGTH_LONG).show();
+                }
+            }
+        });
     }
 
 

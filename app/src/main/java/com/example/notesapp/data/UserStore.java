@@ -67,9 +67,12 @@ public class UserStore implements UserDirectory {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject o = array.getJSONObject(i);
                 User user = new User();
+                user.setUid(o.optString("uid"));
                 user.setEmail(o.optString("email"));
                 user.setDisplayName(o.optString("displayName"));
-                user.setPassword(o.optString("password"));
+                user.setAuthProvider(o.optString("authProvider"));
+                user.setCreatedAt(o.optLong("createdAt"));
+                user.setUpdatedAt(o.optLong("updatedAt"));
                 if (user.getEmail() != null && !user.getEmail().isEmpty()) {
                     users.put(key(user.getEmail()), user);
                 }
@@ -84,9 +87,12 @@ public class UserStore implements UserDirectory {
         for (User user : users.values()) {
             JSONObject o = new JSONObject();
             try {
+                o.put("uid", user.getUid());
                 o.put("email", user.getEmail());
                 o.put("displayName", user.getDisplayName());
-                o.put("password", user.getPassword());
+                o.put("authProvider", user.getAuthProvider());
+                o.put("createdAt", user.getCreatedAt());
+                o.put("updatedAt", user.getUpdatedAt());
             } catch (JSONException ignored) {
                 // Không xảy ra với các khóa cố định.
             }
