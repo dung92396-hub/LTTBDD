@@ -6,7 +6,7 @@ import android.graphics.Color;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -30,13 +30,21 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
         void onNoteClick(Note note);
     }
 
+    public interface OnNoteActionListener {
+        void onTogglePin(Note note);
+
+        void onDelete(Note note);
+    }
+
     private final List<Note> items = new ArrayList<>();
     private final OnNoteClickListener listener;
+    private final OnNoteActionListener actionListener;
     private final SimpleDateFormat dateFormat =
             new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
 
-    public NoteAdapter(OnNoteClickListener listener) {
+    public NoteAdapter(OnNoteClickListener listener, OnNoteActionListener actionListener) {
         this.listener = listener;
+        this.actionListener = actionListener;
     }
 
     public void setItems(List<Note> notes) {
@@ -69,7 +77,8 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
         private final TextView tvTitle;
         private final TextView tvPreview;
         private final TextView tvMeta;
-        private final ImageView tvPin;
+        private final ImageButton btnPin;
+        private final ImageButton btnDelete;
 
         NoteViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -77,7 +86,8 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
             tvTitle = itemView.findViewById(R.id.tv_title);
             tvPreview = itemView.findViewById(R.id.tv_preview);
             tvMeta = itemView.findViewById(R.id.tv_meta);
-            tvPin = itemView.findViewById(R.id.tv_pin);
+            btnPin = itemView.findViewById(R.id.btn_pin);
+            btnDelete = itemView.findViewById(R.id.btn_delete);
         }
 
         void bind(Note note) {
@@ -89,7 +99,11 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
             tvTitle.setTextColor(textColor);
             tvPreview.setTextColor(applyAlpha(textColor, 0.72f));
             tvMeta.setTextColor(applyAlpha(textColor, 0.6f));
-            tvPin.setImageTintList(ColorStateList.valueOf(applyAlpha(textColor, 0.7f)));
+            btnPin.setImageTintList(ColorStateList.valueOf(
+                    applyAlpha(textColor, note.isPinned() ? 0.9f : 0.4f)));
+            btnDelete.setImageTintList(ColorStateList.valueOf(applyAlpha(textColor, 0.6f)));
+            btnPin.setContentDescription(context.getString(
+                    note.isPinned() ? R.string.unpin : R.string.pin));
 
             String title = note.getTitle() == null ? "" : note.getTitle().trim();
             tvTitle.setText(title.isEmpty() ? context.getString(R.string.note_title_hint) : title);
@@ -111,8 +125,8 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
             }
             tvMeta.setText(meta);
 
-            tvPin.setVisibility(note.isPinned() ? View.VISIBLE : View.GONE);
-
+            btnPin.setOnClickListener(v -> actionListener.onTogglePin(note));
+            btnDelete.setOnClickListener(v -> actionListener.onDelete(note));
             card.setOnClickListener(v -> listener.onNoteClick(note));
         }
 

@@ -171,9 +171,15 @@ public class GeminiService {
 
         private final boolean jsonOutput;
         private String errorMessage;
+        private AiErrorListener errorListener;
 
         AiTask(boolean jsonOutput) {
             this.jsonOutput = jsonOutput;
+        }
+
+        AiTask onError(AiErrorListener listener) {
+            this.errorListener = listener;
+            return this;
         }
 
         @Override
@@ -189,7 +195,11 @@ public class GeminiService {
         @Override
         protected void onPostExecute(String result) {
             if (result == null) {
-                showToast(errorMessage);
+                if (errorListener != null) {
+                    errorListener.onError(errorMessage);
+                } else {
+                    showToast(errorMessage);
+                }
             } else {
                 deliver(result);
             }
@@ -238,6 +248,30 @@ public class GeminiService {
         }.execute(prompt);
     }
 
+    public void analyzeNote(String noteContent, AnalyzeCallback callback) {
+        String prompt = "Analyze this personal note and reply in Vietnamese using plain text with these short sections: "
+                + "\"Tổng quan\", \"Điểm chính\", \"Việc cần làm\" (only if any), \"Gợi ý\". "
+                + "Keep it concise.\n\nNote:\n" + noteContent;
+        new AiTask(false) {
+            @Override
+            void deliver(String result) {
+                callback.onResult(result.trim());
+            }
+        }.onError(callback::onError).execute(prompt);
+    }
+
+    public void analyzeNotes(String notesContent, AnalyzeCallback callback) {
+        String prompt = "Analyze these personal notes as a whole and reply in Vietnamese using plain text with these short sections: "
+                + "\"Tổng quan\", \"Điểm chính\", \"Việc cần làm\" (only if any), \"Gợi ý\". "
+                + "Keep it concise.\n\nNotes:\n" + notesContent;
+        new AiTask(false) {
+            @Override
+            void deliver(String result) {
+                callback.onResult(result.trim());
+            }
+        }.onError(callback::onError).execute(prompt);
+    }
+
     public interface ActionItemCallback {
         void onResult(List<String> actionItems);
     }
@@ -252,5 +286,15 @@ public class GeminiService {
 
     public interface ImproveCallback {
         void onImproved(String improvedText);
+    }
+
+    public interface AnalyzeCallback {
+        void onResult(String analysis);
+
+        void onError(String message);
+    }
+
+    private interface AiErrorListener {
+        void onError(String message);
     }
 }

@@ -132,7 +132,7 @@ public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder
             tvTitle = itemView.findViewById(R.id.tv_title);
             tvPreview = itemView.findViewById(R.id.tv_preview);
             tvMeta = itemView.findViewById(R.id.tv_meta);
-            ivPin = itemView.findViewById(R.id.tv_pin);
+            ivPin = itemView.findViewById(R.id.btn_pin);
         }
 
         void bind(Note note) {

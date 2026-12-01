@@ -48,25 +48,30 @@
         android:icon="@drawable/ic_search"
         app:showAsAction="ifRoom"/>
     <item
+        android:id="@+id/action_ai_analyze"
+        android:title="@string/ai_analyze"
+        android:icon="@drawable/ic_keypoints"
+        app:showAsAction="always"/>
+    <item
         android:id="@+id/action_ai_summarize"
         android:title="Tóm tắt"
         android:icon="@drawable/ic_summarize"
-        app:showAsAction="ifRoom"/>
+        app:showAsAction="never"/>
     <item
         android:id="@+id/action_ai_extract"
         android:title="Trích xuất công việc"
         android:icon="@drawable/ic_extract"
-        app:showAsAction="ifRoom"/>
+        app:showAsAction="never"/>
     <item
         android:id="@+id/action_ai_keypoints"
         android:title="Điểm chính"
         android:icon="@drawable/ic_keypoints"
-        app:showAsAction="ifRoom"/>
+        app:showAsAction="never"/>
     <item
         android:id="@+id/action_ai_improve"
         android:title="Nâng cấp văn bản"
         android:icon="@drawable/ic_improve"
-        app:showAsAction="ifRoom"/>
+        app:showAsAction="never"/>
 
 
 </menu>

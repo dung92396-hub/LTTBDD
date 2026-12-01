@@ -5,6 +5,7 @@
     <!-- Chung -->
     <string name="back">Quay lại</string>
     <string name="cancel">Hủy</string>
+    <string name="close">Đóng</string>
     <string name="discard">Bỏ</string>
     <string name="save">Lưu</string>
     <string name="delete">Xóa</string>
@@ -138,6 +139,12 @@
     <string name="reminder_cleared_toast">Đã xóa nhắc hẹn</string>
     <string name="reminder_future_required">Vui lòng chọn thời gian nhắc hẹn</string>
 
-
+    <!-- Phân tích AI -->
+    <string name="ai_analyze">Phân tích AI</string>
+    <string name="ai_analyzing">AI đang phân tích…</string>
+    <string name="ai_result_title">Kết quả phân tích AI</string>
+    <string name="ai_no_notes">Chưa có ghi chú nào để phân tích</string>
+    <string name="ai_no_content">Chưa có nội dung để phân tích</string>
+    <string name="ai_empty_result">AI không trả về kết quả</string>
 
 </resources>
