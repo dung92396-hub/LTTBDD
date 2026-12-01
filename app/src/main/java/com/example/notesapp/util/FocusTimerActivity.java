@@ -13,8 +13,11 @@ import android.text.TextWatcher;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.os.PowerManager;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
@@ -30,7 +33,8 @@ public class FocusTimerActivity extends AppCompatActivity {
     private TextView tvTime;
     private EditText etMinutes;
     private CheckBox cbSound, cbVibrate;
-    private Button btnStart, btnPause, btnStop, btnP15, btnP25, btnP45, btnClose;
+    private Button btnStart, btnPause, btnStop, btnP15, btnP25, btnP45;
+    private ImageButton btnClose;
 
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override
@@ -111,6 +115,7 @@ public class FocusTimerActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        FocusTimerService.cancelReminder();
         ContextCompat.registerReceiver(this, receiver,
                 new IntentFilter(FocusTimerService.ACTION_TICK),
                 ContextCompat.RECEIVER_NOT_EXPORTED);
@@ -119,7 +124,15 @@ public class FocusTimerActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+
         unregisterReceiver(receiver);
+        PowerManager pm = getSystemService(PowerManager.class);
+        boolean screenOn = pm != null && pm.isInteractive();
+        // Chỉ nhắc khi đang đếm, màn hình còn sáng (tức là người dùng chủ động rời app)
+        if (screenOn && !isChangingConfigurations()
+                && FocusTimerService.currentState == FocusTimerService.STATE_RUNNING) {
+            FocusTimerService.scheduleReminder();
+        }
         super.onStop();
     }
 

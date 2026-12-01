@@ -16,6 +16,7 @@ import android.os.CountDownTimer;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
@@ -54,6 +55,23 @@ public class FocusTimerService extends Service {
     private long remainingMs;
     private boolean playSound = true, doVibrate = true;
     private Ringtone ringtone;
+    private PowerManager.WakeLock wakeLock;
+    private static final String REMIND_CHANNEL_ID = "focus_remind";
+    private static final int NOTIF_REMIND_ID = 1002;
+    private static final long REMIND_GRACE_MS = 10_000; // thời gian ân hạn
+
+    private static FocusTimerService instance;
+
+    private final Runnable reminderRunnable = () -> {
+        if (currentState != STATE_RUNNING) return;
+        getSystemService(NotificationManager.class)
+                .notify(NOTIF_REMIND_ID, buildReminderNotification());
+    };
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        instance = this;
+    }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -73,6 +91,7 @@ public class FocusTimerService extends Service {
             case ACTION_PAUSE:
                 if (currentState == STATE_RUNNING) {
                     timer.cancel();
+                    releaseWakeLock();
                     currentState = STATE_PAUSED;
                     refresh();
                 }
@@ -82,7 +101,9 @@ public class FocusTimerService extends Service {
                 break;
             case ACTION_STOP:
                 if (timer != null) timer.cancel();
+                releaseWakeLock();
                 handler.removeCallbacksAndMessages(null);
+                getSystemService(NotificationManager.class).cancel(NOTIF_REMIND_ID);
                 stopAlert();
                 currentState = STATE_IDLE;
                 currentRemainingMs = 0;
@@ -106,6 +127,7 @@ public class FocusTimerService extends Service {
 
     private void startTimer() {
         currentState = STATE_RUNNING;
+        acquireWakeLock(remainingMs);
         timer = new CountDownTimer(remainingMs, 1000) {
             @Override public void onTick(long ms) {
                 remainingMs = ms;
@@ -124,6 +146,9 @@ public class FocusTimerService extends Service {
 
     // Hết giờ: đổi thông báo, rung + kêu, sau vài giây thì tắt service
     private void onTimerFinished() {
+        handler.removeCallbacks(reminderRunnable);
+        getSystemService(NotificationManager.class).cancel(NOTIF_REMIND_ID);
+        acquireWakeLock(ALERT_DURATION_MS);
         getSystemService(NotificationManager.class).notify(NOTIF_ID, buildFinishedNotification());
         if (doVibrate) vibrate();
         if (playSound) playAlarm();
@@ -225,19 +250,58 @@ public class FocusTimerService extends Service {
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel ch = new NotificationChannel(
-                    CHANNEL_ID, "Focus timer", NotificationManager.IMPORTANCE_LOW);
-            getSystemService(NotificationManager.class).createNotificationChannel(ch);
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            nm.createNotificationChannel(new NotificationChannel(
+                    CHANNEL_ID, "Focus timer", NotificationManager.IMPORTANCE_LOW));
+            nm.createNotificationChannel(new NotificationChannel(
+                    REMIND_CHANNEL_ID, "Nhắc quay lại tập trung", NotificationManager.IMPORTANCE_HIGH));
         }
     }
 
     @Override
     public void onDestroy() {
+        releaseWakeLock();
         if (timer != null) timer.cancel();
         handler.removeCallbacksAndMessages(null);
         stopAlert();
         super.onDestroy();
+        instance = null;
+
     }
+    private void acquireWakeLock(long durationMs) {
+        releaseWakeLock();
+        PowerManager pm = getSystemService(PowerManager.class);
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "notesapp:focus_timer");
+        wakeLock.acquire(durationMs + 10_000); // có timeout nên không bao giờ bị "kẹt"
+    }
+
+    private void releaseWakeLock() {
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        wakeLock = null;
+    }
+    public static void scheduleReminder() {
+        if (instance == null || currentState != STATE_RUNNING) return;
+        instance.handler.removeCallbacks(instance.reminderRunnable);
+        instance.handler.postDelayed(instance.reminderRunnable, REMIND_GRACE_MS);
+    }
+
+    public static void cancelReminder() {
+        if (instance == null) return;
+        instance.handler.removeCallbacks(instance.reminderRunnable);
+        instance.getSystemService(NotificationManager.class).cancel(NOTIF_REMIND_ID);
+    }
+    private Notification buildReminderNotification() {
+        return new NotificationCompat.Builder(this, REMIND_CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                .setContentTitle("Quay lại tập trung nào!")
+                .setContentText("Bạn đã rời app, đồng hồ vẫn đang đếm.")
+                .setContentIntent(openAppIntent())
+                .setAutoCancel(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .build();
+    }
+
 
     @Nullable @Override
     public IBinder onBind(Intent intent) { return null; }
